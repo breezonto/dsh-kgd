@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-kgd",
-  "version": "0.10.0",
+  "version": "0.17.0",
   "private": true,
   "type": "module",
-  "description": "Tiptap Markdown document editor backed by Knowledge Graph entities and ontology classes, with Ctrl+Enter entity/class search and document-reference relationships.",
+  "description": "File-backed Tiptap Markdown document editor for a working directory of Markdown files, with ontology classes, Ctrl+Enter entity/class search, and document-reference relationships.",
   "exports": {
     ".": "./index.js",
     "./client": "./src/client.js",
@@ -16,6 +16,7 @@
     "src/client.graph.js",
     "src/client.documents.js",
     "src/client.editor.js",
+    "documents",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",

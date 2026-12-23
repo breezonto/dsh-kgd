@@ -12,10 +12,11 @@ browser                                                        Host process
 ┌──────────────────────────────────────────────────────────┐   ┌──────────────────────────────┐
 │ src/client.js  (entry)                                   │   │ index.js                     │
 │   Plaza canvas + right-side editor                       │   │   plaza.registerProvider({   │
-│   per-workspace store (debounced onChange)               │   │     id: 'kgd',               │
+│   per-working-directory store + file sync                │   │     id: 'kgd',               │
 │   Tiptap CDN loader (the only dynamic import())         │   │     label, description,      │
 │   Ctrl+Enter search palette, toolbar                    │   │     transform: kgdTransform  │
 │                                                          │   │   })                         │
+│                                                          │   │   /api/kgd directory/file    │
 │   └─ require.async('./client.graph.js')                 │   └──────────────────────────────┘
 │   └─ require.async('./client.documents.js')             │
 │   └─ require.async('./client.editor.js')                │
@@ -27,14 +28,18 @@ browser                                                        Host process
 ## Data flow
 
 ```
-Plaza record (workspace)
-   │ normalizeWorkspace / seedWorkspace
+working directory (*.md files)
+   │ GET /api/kgd/directory
    ▼
-workspace { schemaVersion, workspaceId, documents, documentOrder, activeDocumentId }
+documentFromFile() -> workspace { workingDirectory, documents, documentOrder, activeDocumentId }
    │
    ├─ document.markdown ──► @tiptap/markdown parse ──► Tiptap editor
    │        ▲                                              │
    │        └────────────── editor.getMarkdown() ◄─────────┘
+   │                         │ setDocumentMarkdown
+   │                         ▼
+   │                  debounced file diff ──► PUT/DELETE /api/kgd/file
+   │                         └─────────────► Plaza tab record mirror (onChange)
    │
    ├─ document.markdown ──► extractReferences() ──► dsh-doc:// targets
    │                                              └─ buildRelationships()
@@ -43,18 +48,25 @@ workspace { schemaVersion, workspaceId, documents, documentOrder, activeDocument
    │                                                    ├─ unresolved
    │                                                    └─ selfReferences
    │
-   └─ Ctrl+Enter ──► mockGraphDatabase.search(query)
+   └─ frontmatter metadata ──► graph database entities ──► metadata panel
+   └─ Ctrl+Enter ──► graphDatabase.search(query)
                           └─ insert label as link mark ──► editor content
 ```
 
 ## Module boundaries
 
-### `index.js` — Host provider and corpora
+### `index.js` — Host provider, corpora, and file API
 
-- Declares `inject = ['plaza']`.
+- Declares `inject = ['plaza', 'webServer']`.
 - `apply(ctx)` calls `ctx.plaza.registerProvider({ id: 'kgd', label:
-  'Ontology Documents', description, transform: kgdTransform })` and registers
-  the disposer with `ctx.effect`.
+  'Ontology Documents', description, transform: kgdTransform })`, registers
+  the `/api/kgd` `webServer` prefix route, and registers both disposers with
+  `ctx.effect`.
+- The file route lists a working directory (`GET /api/kgd/directory`), writes
+  a Markdown file (`PUT /api/kgd/file`), and deletes one
+  (`DELETE /api/kgd/file`). File names are flat `.md` names; directory paths
+  are absolute (or `~`-prefixed). The default directory is the plugin's
+  `documents/` folder.
 - `kgdTransform(record)` lists the workspace's documents and the document ids
   each one references. It strips code fences before extracting
   `dsh-doc://` links (including autolinks), ignores self-references and links
@@ -64,14 +76,13 @@ workspace { schemaVersion, workspaceId, documents, documentOrder, activeDocument
   Plaza's Host `sanitizeTab` validates stored tab provider ids against its
   provider registry.
 
-### `src/client.graph.js` — mock graph database
+### `src/client.graph.js` — ontology classes and graph database
 
 Pure data + search:
 
 - `MOCK_CLASSES`: id, IRI, label, description, `superClassId`.
-- `MOCK_ENTITIES`: id, IRI, label, aliases, `classIds`, description.
-- `DOCUMENT_SEEDS`: `{ entityId, markdown }` for the initial workspace.
-- `createMockGraphDatabase(options)` returns:
+- `createMockGraphDatabase(options)` takes `options.entities`/`options.classes`
+  (entities come from the working-directory files) and returns:
   - `getEntity(id)`, `getClass(id)`;
   - `listEntities()`, `listClasses()`;
   - `entityClasses(id)` (direct class + ancestors);
@@ -83,17 +94,22 @@ Pure data + search:
 The editor/panel call only this interface. A real graph store can replace it
 by matching the same shape.
 
-### `src/client.documents.js` — document model and references
+### `src/client.documents.js` — document/files model and references
 
 Pure functions:
 
 - **Normalization**: `normalizeDocument`, `normalizeWorkspace` validate the
   persisted record, fill missing timestamps, and repair order/active ids.
-- **Seeding**: `seedWorkspace(db, seeds, options)` turns seed documents into the
-  first workspace, skipping ids not present in the graph database.
-- **Document operations**: `createDocumentFromEntity`, `ensureDocument`,
-  `activateDocument`, `openOrCreateDocument`, `renameDocument`,
-  `setDocumentMarkdown`, `deleteDocument`, `listDocuments`.
+- **File format**: `parseFrontmatter`, `documentFromFile`,
+  `documentFileContent`, `documentFileName`, `normalizeDocumentFileId`
+  convert between `<id>.md` files and document objects. Frontmatter values are
+  JSON literals; the editor body excludes and reattaches the frontmatter.
+- **Legacy seeding helper**: `seedWorkspace(db, seeds, options)` remains as a
+  pure helper for tests/compatibility; the app loads its workspace from files.
+- **Document operations**: `addDocument`, `createDocumentFromEntity`,
+  `ensureDocument`, `activateDocument` (adds a closed file to the open tabs),
+  `closeDocument` (closes the tab, keeps the file), `openOrCreateDocument`,
+  `renameDocument`, `setDocumentMarkdown`, `deleteDocument`, `listDocuments`.
 - **Reference extraction**: `stripCodeFences`, `extractReferences`,
   `referenceHref`, `parseReferenceHref`.
 - **Relationships**: `buildRelationships(workspace)` returns
@@ -123,47 +139,59 @@ Pure configuration helper:
   shared).
 - **Chunk loader**: memoized `require.async` for `graph`, `documents`, and
   `editor`.
-- **Workspace store**: module-level `Map` keyed by `workspaceId`; both the
-  canvas and the right-side editor subscribe to the same store. Updates are
-  emitted immediately and persisted with a 350 ms debounce; `attachPersist`
-  flushes on unmount. The canvas creates/seeds the store for a new tab and is
-  the **only** persister; the editor panel connects with `persist: false`
-  because Plaza does not key it per tab. This prevents a dirty old-tab store
-  from flushing through the editor's newly updated `onChange` after a tab
-  switch. The canvas also flushes on `pagehide` and when the page becomes
-  hidden.
-- **DocumentCanvas**: a top row above the editor with title-only document tabs
-  (drag-reorder, close/delete) and the entity picker, then the
-  `DocumentEditor`. The editor's formatting toolbar is portaled into the
-  right-side editor panel; the active document's title/metadata header is also
-  only in that panel.
+- **Workspace store**: module-level `Map` keyed by the working directory; both
+  the canvas and the right-side editor subscribe to the same store. Updates
+  are emitted immediately and persisted with a 350 ms debounce;
+  `attachPersist` flushes on unmount. The canvas is the **only** persister: it
+  computes changed/deleted files, calls the `/api/kgd` file API, and updates
+  the Plaza tab record; the editor panel connects with `persist: false`. The
+  canvas also flushes on `pagehide` and when the page becomes hidden.
+- **Working-directory loading**: `useWorkspaceConnection` calls
+  `GET /api/kgd/directory` for `record.workingDirectory` (or the Host default),
+  parses each Markdown file into a document, and applies the record's
+  `documentOrder`/`activeDocumentId`. `documentOrder` contains only the open
+  tabs; `workspace.documents` still contains every file in the directory.
+- **DocumentCanvas**: a top row above the editor with a new-file input +
+  **New file** button, a **+** button at the right end of the tab row that
+  opens an existing file from the
+  working directory, and filename-only open-document tabs (drag-reorder,
+  close), then the `DocumentEditor`. The + opens a `FilePickerDialog` listing
+  `workspace.documents`; closing a tab removes it from `documentOrder` but
+  leaves the file. The
+  formatting toolbar is a
+  floating selection popup owned by the editor; the active document's
+  title/metadata header is only in the right-side panel.
+  It measures the `.dsw-kgd-nav` height and reports it through Plaza's
+  `registerPanelInset` callback so the right-side panel/rail start below the
+  tab bar.
 - **DocumentEditor**: loads Tiptap, constructs the editor with
-  `contentType: 'markdown'`, owns the formatting toolbar (portaled into the
-  right-side editor panel via a module-level node host), and owns the
-  Ctrl+Enter search palette (also opened by the toolbar **Search** button).
+  `contentType: 'markdown'`, owns the formatting toolbar (a fixed-position
+  popup shown near a non-empty selection while the editor is focused), and owns the
+  Ctrl+Enter search palette.
   `getMarkdown()` is sent to the store on each update. Link clicks to
   `dsh-doc://` are intercepted to open the target document; `dsh-class://`
   clicks are prevented.
-- **DocumentEditorPanel**: title editing, bound entity metadata (label, IRI,
-  classes, document id, updated time), References/Backlinks lists, Markdown
-  source/copy, workspace + graph stats, unresolved/self-reference counts, and
-  delete confirmation.
+- **DocumentEditorPanel**: the Working directory path/Apply row, title editing,
+  file name, bound entity metadata (label, IRI, classes, document id, updated
+  time), References/Backlinks lists, Markdown source/copy, workspace + graph
+  stats, unresolved/self-reference counts, and explicit **Delete document**
+  confirmation (the only UI path that deletes a file).
 - **KgdRenderBoundary**: local error boundary around both views, logging
   `dsh-kgd:` errors with the failure text instead of blanking Plaza.
 
 ## Persistence and state
 
-- Plaza persists one record per tab. Our record is the workspace.
+- Markdown files in the working directory are the source of truth. The Plaza
+  record mirrors the parsed workspace for the Host transform and stores
+  `workingDirectory`, `documentOrder` (open tabs), and `activeDocumentId`.
 - A new tab starts with `record === null`; once Plaza reports status `ready`,
-  the canvas seeds the workspace from `DOCUMENT_SEEDS` and calls
-  `onChange(seeded)`.
-- Normalization accepts an existing workspace; if its workspace id has a live
-  store, the store (not the stale record echo) remains authoritative for the
-  mounted session.
-- Switching the active document, editing the title, editing Markdown, creating
-  or deleting documents, and clicking relationship rows all go through the
-  store. The Host receives the latest workspace through Plaza's
-  `onChange` → `putTab`.
+  the canvas loads the Host default directory and calls `onChange(workspace)`.
+- If the working directory is already loaded in this browser module session,
+  its live store remains authoritative over the stale record echo.
+- Switching the active file, editing the title, editing Markdown, creating or
+  deleting files, reordering tabs, and clicking relationship rows all go
+  through the store. Changed files are written/deleted through `/api/kgd/file`
+  and the latest workspace is mirrored through Plaza's `onChange` → `putTab`.
 
 ## Interaction flow: Ctrl+Enter search
 
@@ -179,8 +207,8 @@ Pure configuration helper:
    inserts (IME composition is ignored), Esc closes and returns focus to the
    editor. Clicking a filter keeps the input focused. Clicking outside closes.
 5. Insertion:
-   - Entity results call `ensureDocument` first, then insert a
-     `[label](dsh-doc://id)` link.
+   - Entity results insert a `[label](dsh-doc://id)` link (the entity file
+     already exists in the working directory).
    - Class results insert `[label](dsh-class://id)`.
    - A trailing space is inserted after the label.
 6. The editor's `onUpdate` serializes the new Markdown and schedules the
@@ -199,8 +227,11 @@ Pure configuration helper:
   **Retry**.
 - **Theme tokens** — all plugin CSS uses `--dsw-alias-*` tokens (artwork uses
   its own colors).
-- **No Harness Client package imports** — only the baseline `react` module is
+- **No Harness Client package imports** — only the shared `react` module is
   required by the Client entry.
 - **Host provider required** — see the Plaza `sanitizeTab` constraint above.
-- **One document per entity** — document ids are entity ids.
+- **Host file API** — the client recreates the working directory only through
+  `/api/kgd`; the route defaults to required authentication.
+- **One document per entity file** — the `.md` filename stem is the
+  document/entity id; files are flat inside the working directory.
 - **Class/ontology constraints** — intentionally not enforced; see REQ-5.

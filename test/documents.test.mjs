@@ -1,30 +1,39 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { loadModule } from './harness/load-chunk.mjs'
+import { entitiesForDocuments, loadDefaultDocuments } from './default-documents.mjs'
 
-const graph = loadModule('client.graph.js')
-const documents = loadModule('client.documents.js')
-const db = graph.createMockGraphDatabase()
+const { documents, graph, docs, workspace: defaultWorkspace } = loadDefaultDocuments()
 const NOW = '2026-01-01T00:00:00.000Z'
+const extraEntity = {
+  id: 'extra-entity',
+  iri: 'https://example.org/ontology#extraEntity',
+  label: 'Extra entity',
+  aliases: [],
+  classIds: [],
+  description: 'An entity that has no document yet.',
+}
+const dbWithExtra = graph.createMockGraphDatabase({
+  entities: [...entitiesForDocuments(docs), extraEntity],
+})
 
 function seed() {
-  return documents.seedWorkspace(db, graph.DOCUMENT_SEEDS, {
-    now: NOW,
-    workspaceId: 'ws-test',
-  })
+  return { ...defaultWorkspace, workspaceId: 'ws-test' }
 }
 
-test('seeds documents from the mock graph', () => {
+test('loads documents from the default working directory', () => {
   const workspace = seed()
   assert.equal(workspace.schemaVersion, 1)
   assert.equal(workspace.workspaceId, 'ws-test')
-  assert.equal(workspace.documentOrder.length, graph.DOCUMENT_SEEDS.length)
-  assert.equal(workspace.activeDocumentId, 'knowledge-graph')
+  assert.equal(workspace.documentOrder.length, docs.length)
+  assert.equal(workspace.documentOrder.length, 14)
+  assert.equal(workspace.activeDocumentId, docs[0].id)
   const doc = workspace.documents['knowledge-graph']
   assert.equal(doc.entityId, 'knowledge-graph')
   assert.equal(doc.title, 'Knowledge graph')
   assert.equal(doc.createdAt, NOW)
   assert.ok(doc.markdown.startsWith('# Knowledge graph'))
+  assert.equal(doc.meta.iri, 'https://example.org/ontology#knowledgeGraph')
+  assert.deepEqual(doc.meta.classIds, ['concept'])
   assert.equal(documents.normalizeWorkspace(null), null)
 })
 
@@ -109,30 +118,30 @@ test('unresolved and self references are reported without creating edges', () =>
 })
 
 test('ensuring an entity document creates it without changing the active document', () => {
-  const workspace = seed()
-  const ada = db.getEntity('ada-lovelace')
-  const result = documents.ensureDocument(workspace, ada, NOW)
+  const workspace = { ...seed(), activeDocumentId: 'knowledge-graph' }
+  const extra = dbWithExtra.getEntity('extra-entity')
+  const result = documents.ensureDocument(workspace, extra, NOW)
   assert.equal(result.created, true)
-  assert.equal(result.doc.id, 'ada-lovelace')
-  assert.equal(result.doc.title, 'Ada Lovelace')
-  assert.ok(result.doc.markdown.startsWith('# Ada Lovelace'))
+  assert.equal(result.doc.id, 'extra-entity')
+  assert.equal(result.doc.title, 'Extra entity')
+  assert.ok(result.doc.markdown.startsWith('# Extra entity'))
   assert.equal(result.workspace.activeDocumentId, 'knowledge-graph')
-  assert.ok(result.workspace.documentOrder.includes('ada-lovelace'))
+  assert.ok(result.workspace.documentOrder.includes('extra-entity'))
 
-  const again = documents.ensureDocument(result.workspace, ada, NOW)
+  const again = documents.ensureDocument(result.workspace, extra, NOW)
   assert.equal(again.created, false)
   assert.equal(again.workspace, result.workspace)
 })
 
 test('opening an entity document creates and activates it', () => {
   const workspace = seed()
-  const result = documents.openOrCreateDocument(workspace, db.getEntity('ada-lovelace'), NOW)
+  const result = documents.openOrCreateDocument(workspace, dbWithExtra.getEntity('extra-entity'), NOW)
   assert.equal(result.created, true)
-  assert.equal(result.workspace.activeDocumentId, 'ada-lovelace')
+  assert.equal(result.workspace.activeDocumentId, 'extra-entity')
 })
 
 test('rename, markdown updates, and deletion keep the workspace consistent', () => {
-  const workspace = seed()
+  const workspace = { ...seed(), activeDocumentId: 'knowledge-graph' }
   const renamed = documents.renameDocument(workspace, 'rdf', '  RDF notes  ', NOW)
   assert.equal(renamed.documents.rdf.title, 'RDF notes')
   assert.equal(documents.renameDocument(renamed, 'rdf', '   ', NOW), renamed)
@@ -148,6 +157,21 @@ test('rename, markdown updates, and deletion keep the workspace consistent', () 
   assert.ok(!deleted.documentOrder.includes('knowledge-graph'))
 })
 
+test('closing a tab keeps its file and activating it reopens the tab', () => {
+  const workspace = { ...seed(), activeDocumentId: 'knowledge-graph' }
+  const closed = documents.closeDocument(workspace, 'knowledge-graph')
+  assert.equal(closed.documents['knowledge-graph'].title, 'Knowledge graph')
+  assert.ok(!closed.documentOrder.includes('knowledge-graph'))
+  assert.equal(closed.activeDocumentId, 'ontology')
+  assert.ok(documents.buildRelationships(closed).outgoing['knowledge-graph'] !== undefined)
+
+  const reopened = documents.activateDocument(closed, 'knowledge-graph')
+  assert.equal(reopened.activeDocumentId, 'knowledge-graph')
+  assert.ok(reopened.documentOrder.includes('knowledge-graph'))
+  assert.equal(reopened.documentOrder.at(-1), 'knowledge-graph')
+  assert.equal(documents.closeDocument(closed, 'knowledge-graph'), closed)
+})
+
 test('reorderDocument moves a document before or after another', () => {
   const workspace = seed()
   const [first, second, third] = workspace.documentOrder
@@ -161,4 +185,28 @@ test('reorderDocument moves a document before or after another', () => {
   ])
   assert.equal(documents.reorderDocument(workspace, first, first, false), workspace)
   assert.equal(documents.reorderDocument(workspace, 'missing', first, false), workspace)
+})
+
+test('document files round-trip frontmatter metadata and body', () => {
+  const doc = docs.find((item) => item.id === 'knowledge-graph')
+  const content = documents.documentFileContent(doc)
+  assert.match(content, /^---\nid: "knowledge-graph"/)
+  assert.match(content, /\nclasses: \["concept"\]/)
+  const parsed = documents.documentFromFile('knowledge-graph.md', content, { now: NOW })
+  assert.deepEqual(parsed, doc)
+})
+
+test('addDocument creates a new file id and activates it', () => {
+  const workspace = seed()
+  const next = documents.addDocument(workspace, {
+    id: 'new-note.md',
+    title: 'New note',
+    markdown: 'Hello',
+  }, NOW)
+  assert.equal(next.documents['new-note'].title, 'New note')
+  assert.equal(next.documents['new-note'].markdown, 'Hello')
+  assert.equal(next.activeDocumentId, 'new-note')
+  assert.ok(next.documentOrder.includes('new-note'))
+  assert.equal(documents.addDocument(next, { id: 'new-note' }, NOW), next)
+  assert.equal(documents.normalizeDocumentFileId('../x.md'), 'x')
 })

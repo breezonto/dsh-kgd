@@ -3,20 +3,157 @@
  *
  * Registers the `kgd` Plaza provider so Plaza accepts this provider's tabs
  * (its Host-side `sanitizeTab` validates tab provider ids against this
- * registry) and exposes an LLM-readable summary through the
- * `transform(data) -> corpora` contract.
+ * registry), exposes an LLM-readable summary through the
+ * `transform(data) -> corpora` contract, and serves the file-backed working
+ * directory API (`/api/kgd`).
  *
- * The editor itself is the Client module in `src/client.js`; the mock graph
- * database is the pure chunk `src/client.graph.js`. The Host only needs a
- * summary of the persisted workspace record.
+ * The editor itself is the Client module in `src/client.js`; the ontology
+ * classes are the pure chunk `src/client.graph.js`. Document entities live as
+ * Markdown files in the configured working directory.
  */
 
-export const inject = ['plaza']
+import { mkdir, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { homedir } from 'node:os'
+import { fileURLToPath } from 'node:url'
+
+export const inject = ['plaza', 'webServer']
 
 const PROVIDER_ID = 'kgd'
 const PROVIDER_LABEL = 'Ontology Documents'
-const PROVIDER_DESCRIPTION = 'Edit Markdown documents describing graph entities with Tiptap. Each document is bound to an entity from a mock graph database; Ctrl+Enter searches entities and classes, and document references create relationships.'
+const PROVIDER_DESCRIPTION = 'Edit Markdown documents describing graph entities with Tiptap from a working directory of Markdown files; Ctrl+Enter searches entities and classes, and document references create relationships.'
 const MAX_BODY_CHARS = 4000
+const API_PREFIX = '/api/kgd'
+const DEFAULT_WORKING_DIRECTORY = join(dirname(fileURLToPath(import.meta.url)), 'documents')
+const FILE_NAME_RE = /^[A-Za-z0-9_][A-Za-z0-9 ._-]*\.md$/
+
+function json(res, status, body) {
+  const text = JSON.stringify(body)
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'content-length': Buffer.byteLength(text),
+  })
+  res.end(text)
+}
+
+function fail(res, status, message) {
+  json(res, status, { error: message })
+}
+
+function readBody(req) {
+  return new Promise((resolveBody, reject) => {
+    const chunks = []
+    let size = 0
+    req.on('data', (chunk) => {
+      size += chunk.length
+      if (size > 8 * 1024 * 1024) {
+        reject(new Error('request body too large'))
+        req.destroy()
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on('end', () => resolveBody(Buffer.concat(chunks).toString('utf8')))
+    req.on('error', reject)
+  })
+}
+
+function expandHome(value) {
+  if (value === '~') return homedir()
+  if (value.startsWith('~/') || value.startsWith('~\\')) return join(homedir(), value.slice(2))
+  return value
+}
+
+function resolveWorkingDirectory(input) {
+  if (typeof input !== 'string' || input.trim() === '') return DEFAULT_WORKING_DIRECTORY
+  const expanded = expandHome(input.trim())
+  if (!isAbsolute(expanded)) throw new Error('working directory must be an absolute path')
+  return resolve(expanded)
+}
+
+function documentFileName(name) {
+  const raw = typeof name === 'string' ? name.trim() : ''
+  if (raw === '') throw new Error('file name is required')
+  const fileName = raw.toLowerCase().endsWith('.md') ? raw : `${raw}.md`
+  if (basename(fileName) !== fileName || !FILE_NAME_RE.test(fileName)) {
+    throw new Error('invalid file name')
+  }
+  return fileName
+}
+
+async function listMarkdownFiles(directory) {
+  await mkdir(directory, { recursive: true })
+  const entries = await readdir(directory, { withFileTypes: true })
+  const files = []
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.md')) continue
+    const path = join(directory, entry.name)
+    const [content, info] = await Promise.all([readFile(path, 'utf8'), stat(path)])
+    files.push({ name: entry.name, content, mtimeMs: info.mtimeMs })
+  }
+  files.sort((a, b) => a.name.localeCompare(b.name))
+  return files
+}
+
+async function writeMarkdownFile(directory, name, content) {
+  const fileName = documentFileName(name)
+  await mkdir(directory, { recursive: true })
+  await writeFile(join(directory, fileName), String(content ?? ''), 'utf8')
+  return fileName
+}
+
+async function deleteMarkdownFile(directory, name) {
+  const fileName = documentFileName(name)
+  try {
+    await unlink(join(directory, fileName))
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+  }
+  return fileName
+}
+
+function route() {
+  return {
+    kind: 'prefix',
+    path: API_PREFIX,
+    handler: async (req, res) => {
+      try {
+        const url = new URL(req.url ?? '/', 'http://x')
+        const rest = url.pathname.slice(API_PREFIX.length).replace(/^\/+/, '')
+        const segments = rest === '' ? [] : rest.split('/')
+        const method = (req.method ?? 'GET').toUpperCase()
+
+        if (method === 'GET' && segments.length === 1 && segments[0] === 'directory') {
+          const requested = url.searchParams.get('path')
+          const directory = resolveWorkingDirectory(requested ?? undefined)
+          const files = await listMarkdownFiles(directory)
+          json(res, 200, { directory, defaultDirectory: DEFAULT_WORKING_DIRECTORY, files })
+          return
+        }
+
+        if (method === 'PUT' && segments.length === 1 && segments[0] === 'file') {
+          const body = JSON.parse((await readBody(req)) || '{}')
+          const directory = resolveWorkingDirectory(body?.directory)
+          const name = await writeMarkdownFile(directory, body?.name, body?.content)
+          json(res, 200, { ok: true, name })
+          return
+        }
+
+        if (method === 'DELETE' && segments.length === 1 && segments[0] === 'file') {
+          const directory = resolveWorkingDirectory(url.searchParams.get('directory') ?? undefined)
+          const name = await deleteMarkdownFile(directory, url.searchParams.get('name') ?? '')
+          json(res, 200, { ok: true, name })
+          return
+        }
+
+        fail(res, 404, 'unknown route')
+      } catch (error) {
+        fail(res, 400, error instanceof Error ? error.message : String(error))
+      }
+    },
+  }
+}
 
 function documentsOf(record) {
   const data = record !== null && typeof record === 'object' ? record : {}
@@ -117,4 +254,5 @@ export function apply(ctx) {
     transform: kgdTransform,
   })
   ctx.effect(() => dispose, 'kgd: plaza provider')
+  ctx.effect(() => ctx.webServer.register(route()), 'kgd: http route')
 }

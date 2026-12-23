@@ -1,5 +1,8 @@
 # REQ-1 — Tiptap Markdown editor and document model
 
+> Entity binding moved from the in-code mock graph to working-directory
+> Markdown files with frontmatter in [REQ-16](REQ-16.md).
+
 ## Summary
 
 Each Plaza tab holds a workspace of Markdown documents; every document is bound

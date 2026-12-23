@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Ontology Documents",
-    "description": "Edit Markdown documents that describe graph entities with Tiptap. Each document is bound to a mock graph-database entity; Ctrl+Enter searches entities and classes and inserts their labels, and links between documents create relationships. Adds an Ontology Documents data view to Plaza."
+    "description": "Edit a working directory of Markdown files as ontology documents with Tiptap. Each file is one entity document (with optional YAML frontmatter metadata); Ctrl+Enter searches entities and classes and inserts their labels, and links between documents create relationships. Adds an Ontology Documents data view to Plaza."
   }
 }

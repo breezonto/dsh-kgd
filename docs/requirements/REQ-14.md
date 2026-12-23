@@ -1,5 +1,10 @@
 # REQ-14 — New-document controls left of the tabs
 
+> The Document for entity picker and Open or create button were removed by
+> [REQ-16](REQ-16.md) in favor of the working directory and New file control.
+
+> The Documents summary/count was removed by [REQ-15](REQ-15.md).
+
 ## Summary
 
 Move the **Document for entity** picker and **Open or create** button to the
@@ -13,9 +18,9 @@ left-to-right as create → choose tab.
 
 ## Behaviour
 
-- The top row order is: **Documents** summary, **Document for entity** picker
-  and **Open or create** button, then the horizontally scrollable document
-  tabs.
+- The top row order is: **Document for entity** picker and **Open or create**
+  button, then the horizontally scrollable document tabs. (The earlier
+  Documents summary/count was removed by REQ-15.)
 - The tabs still fill the remaining width; the row wraps at narrow widths.
 - Tab selection, drag reorder, close/delete, and creation behavior are
   unchanged.

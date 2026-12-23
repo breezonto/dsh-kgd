@@ -13,13 +13,14 @@
 
 | File | Purpose |
 |---|---|
-| `index.js` | Host half: `kgd` Plaza provider + `kgdTransform`. |
-| `src/client.js` | Browser entry: store, views, Tiptap loader, search palette, registration. |
-| `src/client.graph.js` | Pure chunk: mock graph database, search, seed documents. |
-| `src/client.documents.js` | Pure chunk: document model + references/relationships. |
+| `index.js` | Host half: `kgd` Plaza provider + `kgdTransform` + `/api/kgd` file API. |
+| `src/client.js` | Browser entry: file-backed store, views, Tiptap loader, search palette, registration. |
+| `src/client.graph.js` | Pure chunk: built-in ontology classes + graph-database factory/search. |
+| `src/client.documents.js` | Pure chunk: document model, Markdown frontmatter/file helpers, references/relationships. |
 | `src/client.editor.js` | Pure chunk: Tiptap extension config + reference insertion. |
 | `cordis.patch.yml` | Loader patch inserting `kgd`. |
 | `package.json` | Manifest (`dsh.bundle.patch`, `dsh.client.inject`, exports, engines). |
+| `documents/` | Default working directory with one `.md` file per former mock entity. |
 | `locale/*.json` | Plugin Manager display metadata. |
 | `icon.svg` | Panel icon. |
 | `test/` | Node test harness + tests. |
@@ -54,66 +55,74 @@ cd test && node --test
 - `test/harness/load-chunk.mjs` evaluates a chunk's
   `window.__ModuleLoader__.load` registration in the current realm and
   materializes its factory with a strict `require` stub.
-- `graph.test.mjs` — entities/classes, hierarchy, ranked search, custom data.
-- `documents.test.mjs` — seeding, normalization, reference extraction,
-  relationship graph (seed data = 29 document relationships), unresolved/self
-  references, ensure/open, rename/update/delete.
+- `graph.test.mjs` — entities built from the default files, classes,
+  hierarchy, ranked search, custom data.
+- `documents.test.mjs` — default working-directory files, frontmatter/file
+  round-trip, normalization, reference extraction, relationship graph (default
+  data = 29 document relationships), unresolved/self references,
+  ensure/open, rename/update/delete, addDocument, reorder.
 - `editor.test.mjs` — StarterKit/Link/Markdown configuration, insertion
   content, href encoding, error handling.
-- `entry.test.mjs` — Host transform/provider registration and Client
+- `entry.test.mjs` — Host transform/provider/file API, and Client
   `plazaClient.register` call (using a fake React + Plaza).
 
 No browser render test is included. Verify the live view in the Web GUI.
 
 ## Manual test checklist
 
-1. Open **Plaza → + → Ontology Documents**. The tab appears, the row above the
-   editor shows the seed documents, and **Knowledge graph** opens. Document
-   tabs sit on the same row as **Document for entity** and **Open or create**,
-   with the picker/button to the left of the tabs.
-2. Click another document tab in the row above the editor. Its bound entity
-   metadata, title, and Markdown body change (the metadata is in the right
-   panel). Tabs show only the document title.
-3. Press **Ctrl+Enter** in the editor. A search palette appears near the caret;
-   type `person` and confirm both the `Person` class and the person entities
-   (for example Ada Lovelace) appear.
-   Also check that the toolbar **Search** button in the right-side editor panel
-   opens the same palette.
-4. Use ↑/↓ and Enter. The selected entity/class label is inserted at the
-   caret as a link followed by a space. The label is visible; clicking an
-   entity link opens its document.
-5. Select **Ada Lovelace** when offered. A document for Ada Lovelace is
-   created (if absent), a `dsh-doc://` link is inserted, and the new document
-   appears as a tab above the editor.
-6. Open the right-side editor panel. It shows the bound entity/IRI/classes,
-   References and Backlinks, and the Markdown source. The counts update after
-   inserting links. Collapse it with the Plaza header editor toggle and reopen
-   it from the collapsed right-edge **Editor** rail; confirm the header toggle
-   mirrors the same state.
+1. Open **Plaza → + → Ontology Documents**. The row above the editor shows a
+   **New file name** input, a **New file** button, a **+** button, and the open
+   document tabs. Tabs show only filenames, and no **Document for entity**
+   label or picker is present. Use **+** to open any of the 14 default
+   `documents/` files.
+2. Open the right-side editor panel. Its **Working directory** field shows the
+   plugin's absolute `documents/` path. Apply a different existing directory
+   (for example a temporary folder containing `.md` files) and confirm the
+   working directory's files are listed by the **+** picker (switching
+   directories closes the current tabs); apply the default path again.
+   Confirm the right panel and its collapsed rail start below the document
+   tabs bar and do not cover the tabs or **+**.
+3. Click another document tab. Its bound entity metadata, title, and Markdown
+   body change (metadata comes from the file frontmatter and is shown in the
+   right panel).
+4. Enter a name in **New file name** and click **New file**. Confirm a new
+   `<name>.md` appears in the working directory, a tab is added and selected,
+   and editing it saves the frontmatter + body back to the file.
+   Click the **+** button at the right end of the tab row, choose a closed `.md` file from the
+   working directory, and confirm it opens as the selected tab. Open files are
+   marked in the picker.
+5. Press **Ctrl+Enter** in the editor. A search palette appears near the caret;
+   type `person` and confirm the `Person` class and file-backed entities such
+   as Ada Lovelace appear.
+6. Use ↑/↓ and Enter. The selected entity/class label is inserted as a link
+   followed by a space. Clicking an entity link opens its file; a link to a
+   missing file shows the missing-link notice.
 7. Insert a `dsh-class://` class label. It appears as a label but does not add a
    relationship in the panel; the class/ontology note remains visible.
 8. Change the document title. Blur/Enter commits it; the document tab row and
-   right-side metadata panel update. Leave and return to the tab; title and
-   body persist.
-9. Create a document for `Charles Babbage` with the **Document for entity**
-   picker, insert a link to Ada Lovelace, and confirm both directions appear
-   in Ada's panel (backlink) and Charles's panel (reference).
-   Drag the Charles tab left/right to reorder the document tabs; reload and
-   confirm the order persists. Click a tab's `×` to delete that document and
-   confirm the active document advances to a neighbor.
-10. Delete a document (two-step confirmation). The active document moves to the
-    next one; links to it become unresolved where applicable.
-11. Reload the page and re-enter the tab. The workspace, active document, and
-    edits are restored from Plaza.
+   right-side metadata panel update, and the file frontmatter's `label` changes.
+9. Drag a document tab left/right to reorder it; reload and confirm the order
+   persists. Click a tab's `×` to close it and confirm the file remains in the
+   working directory and can be reopened with **+**; the active document moves
+   to a neighbor.
+10. Delete a document from the right panel (two-step confirmation). Its `.md`
+    file is removed; links to it become unresolved where applicable.
+11. Reload the page and re-enter the tab. Files, edits, tab order, active file,
+    and the working directory are restored; external edits to files are read on
+    page reload.
 12. Edit tab A and switch to tab B within the debounce window. Reload and
-    confirm tab A has the final edit and tab B was not overwritten (canvas-only
-    persistence regression check).
+    confirm tab A's file has the final edit and tab B's file was not overwritten.
 
 ## Adding or swapping data
 
-- **Entities/classes/seed docs:** edit `MOCK_CLASSES`, `MOCK_ENTITIES`, and
-  `DOCUMENT_SEEDS` in `src/client.graph.js`; update test counts where they
-  assert totals.
+- **Entities:** add/edit/remove Markdown files in `documents/` (or the user's
+  configured working directory). Frontmatter supplies `label`, `iri`,
+  `aliases`, `classes`, and `description`; the body is the document Markdown.
+  Update test totals if the default file count changes.
+- **Ontology classes:** edit `MOCK_CLASSES` in `src/client.graph.js`.
+- **File API:** extend the `/api/kgd` route/helpers in `index.js` and the
+  matching request helpers in `src/client.js`; keep file names flat and
+  directory paths bounded. Add coverage to `test/entry.test.mjs`.
 - **Real graph database:** implement the same interface as
   `createMockGraphDatabase()` or adapt `loadDomain()` in `src/client.js`.
   Keep search results shaped `{ kind, id, label, iri, description, … }` so the
@@ -134,9 +143,10 @@ No browser render test is included. Verify the live view in the Web GUI.
 - Only `src/client.js` loads Tiptap (pinned esm.sh URLs). The editor chunk
   receives the classes.
 - Register resources through `ctx.effect(...)` and return disposers.
-- Use `React.createElement` (no JSX) and theme tokens in the UI.
+- Use `React.createElement` (no JSX) and theme tokens in the UI; the client
+  entry requires the shared `react` module.
 - Keep the Host provider row; Plaza drops tabs whose provider id the Host does
-  not know.
+  not know. Keep the `/api/kgd` file route alongside it.
 - Do not implement a class/constraint model without updating REQ-5; the
   representation is deliberately open.
 
@@ -152,4 +162,6 @@ No browser render test is included. Verify the live view in the Web GUI.
   - `https://esm.sh/@tiptap/core@3.35.3`
   - `https://esm.sh/@tiptap/starter-kit@3.35.3`
   - `https://esm.sh/@tiptap/markdown@3.35.3`
-- The mock graph and seeds live in code; there is no external source to probe.
+- Default working directory: this plugin's `documents/` folder (14 `.md` files).
+- Unauthenticated `curl http://127.0.0.1:3080/api/kgd/directory` returns 401
+  (route exists, auth required).

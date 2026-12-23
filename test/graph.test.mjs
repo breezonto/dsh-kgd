@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { loadModule } from './harness/load-chunk.mjs'
+import { dbForDocuments, loadDefaultDocuments } from './default-documents.mjs'
 
-const graph = loadModule('client.graph.js')
-const db = graph.createMockGraphDatabase()
+const { graph, docs } = loadDefaultDocuments()
+const db = dbForDocuments(graph, docs)
 
 test('mock graph exposes entities, classes, and class hierarchy', () => {
   const kg = db.getEntity('knowledge-graph')

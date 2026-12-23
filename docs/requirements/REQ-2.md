@@ -1,5 +1,9 @@
 # REQ-2 — Ctrl+Enter entity/class search context menu
 
+> The toolbar **Search** button was removed later; the palette opens only with
+> Ctrl+Enter/Meta+Enter. Entities are now derived from working-directory files
+> (REQ-16) instead of a hard-coded graph database.
+
 ## Summary
 
 Pressing Ctrl+Enter in the document opens a search context menu for entities
@@ -15,9 +19,8 @@ Markdown link preserves the reference.
 
 - With the Tiptap editor focused, **Ctrl+Enter** (also Meta+Enter on macOS)
   opens a search palette near the caret.
-  The toolbar **Search** button opens the same palette for mouse users.
-- The palette input is focused and searches the mock graph database by label,
-  alias, id, IRI, class label, superclass, and description.
+- The palette input is focused and searches file-derived entities and built-in
+  classes by label, alias, id, IRI, class label, superclass, and description.
 - Filters: **All**, **Entities**, **Classes**.
 - Results are grouped Entities then Classes. The selected row is highlighted.
 - **↑/↓** move the active result, **Enter** inserts it, **Esc** closes and
@@ -25,9 +28,8 @@ Markdown link preserves the reference.
   The active row scrolls into view, filter clicks keep the input focused, and
   Enter during IME composition is ignored.
 - Inserting a result inserts the visible label followed by a space.
-  - **Entity** result: inserts `[label](dsh-doc://<id>)`. If the entity has no
-    document yet, an empty document for that entity is created first (the
-    current active document is not changed).
+  - **Entity** result: inserts `[label](dsh-doc://<id>)`; the entity file
+    already exists in the working directory.
   - **Class** result: inserts `[label](dsh-class://<id>)`.
 - The inserted label is selectable/editable as normal text and remains a link.
 - Clicking a `dsh-doc://` link in the editor opens the target document.
@@ -55,10 +57,9 @@ Markdown link preserves the reference.
 - [x] Ctrl+Enter opens a search context menu in the editor.
 - [x] Entities and classes can both be searched and filtered.
 - [x] Selecting a result inserts its label at the caret.
-- [x] Entity selections link to documents and auto-create a missing document.
+- [x] Entity selections link to their working-directory Markdown files.
 - [x] Class selections create a class link and do not create a relationship.
 - [x] Keyboard navigation and close behavior are implemented.
-- [x] The palette is discoverable from a toolbar button as well as Ctrl+Enter.
 - [x] The page-level Plaza Ctrl+Enter behavior is not triggered from the editor.
 - [ ] Visual confirmation and keyboard check in the running Web GUI.
 

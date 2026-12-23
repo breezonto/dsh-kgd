@@ -6,43 +6,24 @@
  *
  * The domain logic lives in package-local chunks loaded with `require.async`:
  *
- *   client.graph.js      mock graph database (entities, classes, search, seeds)
- *   client.documents.js  document model + reference/relationship rules
+ *   client.graph.js      ontology classes + graph-database factory (search)
+ *   client.documents.js  document model, Markdown files, references/relationships
  *   client.editor.js     Tiptap extension config + reference insertion content
  *
  * This entry owns the React views, the per-workspace store, and the only
  * dynamic `import()` call in the bundle: Tiptap v3 from pinned esm.sh URLs.
- * The Markdown body round-trips through @tiptap/markdown; `dsh-doc://` links
- * are the document-reference syntax that produces relationships.
+ * Each entity is a Markdown file in the configured working directory; the
+ * Host `/api/kgd` route reads/writes/deletes those files. The Markdown body
+ * round-trips through @tiptap/markdown; `dsh-doc://` links are the
+ * document-reference syntax that produces relationships.
  */
 
 window.__ModuleLoader__.load({
   id: '@local/dsh-kgd',
   factory(require) {
     const React = require('react')
-    const ReactDOM = require('react-dom')
     const h = React.createElement
     const { useEffect, useMemo, useRef, useState } = React
-
-    /** Observable DOM seat for the editor toolbar rendered in the right panel. */
-    function createNodeHostStore() {
-      let node = null
-      const listeners = new Set()
-      return {
-        subscribe(listener) {
-          listeners.add(listener)
-          return () => { listeners.delete(listener) }
-        },
-        getSnapshot() { return node },
-        set(next) {
-          if (node === next) return
-          node = next
-          for (const listener of listeners) listener()
-        },
-      }
-    }
-
-    const editorToolbarHostStore = createNodeHostStore()
 
     // ---------------------------------------------------------------------
     // CDN dependencies (browser-only; pinned)
@@ -99,7 +80,6 @@ window.__ModuleLoader__.load({
           graph,
           documents,
           editor,
-          db: graph.createMockGraphDatabase(),
         })).catch((error) => {
           chunkCache.clear()
           domainPromise = null
@@ -139,8 +119,184 @@ window.__ModuleLoader__.load({
       })
     }
 
-    function entityLabel(domain, id) {
-      return domain?.db?.getEntity(id)?.label ?? id
+    function selectionAnchorRect(editor, selection) {
+      if (typeof window !== 'undefined') {
+        const domSelection = window.getSelection()
+        if (domSelection !== null && domSelection.rangeCount > 0 && !domSelection.isCollapsed) {
+          const rect = domSelection.getRangeAt(0).getBoundingClientRect()
+          if (rect.width > 0 || rect.height > 0) {
+            return { center: rect.left + rect.width / 2, top: rect.top, bottom: rect.bottom }
+          }
+        }
+      }
+      const start = editor.view.coordsAtPos(selection.from)
+      const end = editor.view.coordsAtPos(selection.to)
+      const left = Math.min(start.left, end.left)
+      const right = Math.max(start.right, end.right)
+      return {
+        center: (left + right) / 2,
+        top: Math.min(start.top, end.top),
+        bottom: Math.max(start.bottom, end.bottom),
+      }
+    }
+
+    function entityLabel(db, id) {
+      return db?.getEntity(id)?.label ?? id
+    }
+
+    // ---------------------------------------------------------------------
+    // Working-directory file API and workspace model
+    // ---------------------------------------------------------------------
+    async function kgdRequest(path, options = {}) {
+      const response = await fetch(`/api/kgd${path}`, {
+        method: options.method ?? 'GET',
+        headers: options.body === undefined ? undefined : { 'content-type': 'application/json' },
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      })
+      let payload = null
+      try {
+        payload = await response.json()
+      } catch (error) {
+        payload = null
+      }
+      if (!response.ok) {
+        const message = payload !== null && typeof payload === 'object' && typeof payload.error === 'string'
+          ? payload.error
+          : `kgd request failed: ${response.status}`
+        throw new Error(message)
+      }
+      return payload
+    }
+
+    function databaseForWorkspace(domain, workspace) {
+      const documents = workspace?.documents ?? {}
+      const entities = Object.values(documents).map((doc) => ({
+        id: doc.id,
+        label: doc.title,
+        iri: doc.meta?.iri ?? '',
+        aliases: Array.isArray(doc.meta?.aliases) ? doc.meta.aliases : [],
+        classIds: Array.isArray(doc.meta?.classIds) ? doc.meta.classIds : [],
+        description: doc.meta?.description ?? '',
+      }))
+      return domain.graph.createMockGraphDatabase({ entities })
+    }
+
+    const directoryLoads = new Map()
+    const directorySyncedWorkspaces = new Map()
+    const directorySyncChains = new Map()
+
+    function loadDirectoryRecord(domain, requestedDirectory) {
+      const key = requestedDirectory ?? ''
+      let promise = directoryLoads.get(key)
+      if (promise === undefined) {
+        const query = requestedDirectory === null ? '' : `?path=${encodeURIComponent(requestedDirectory)}`
+        promise = kgdRequest(`/directory${query}`).then((result) => {
+          const files = Array.isArray(result?.files) ? result.files : []
+          const docs = []
+          for (const file of files) {
+            if (file === null || typeof file !== 'object' || typeof file.name !== 'string') continue
+            const doc = domain.documents.documentFromFile(
+              file.name,
+              typeof file.content === 'string' ? file.content : '',
+              { mtimeMs: file.mtimeMs },
+            )
+            if (doc !== null) docs.push(doc)
+          }
+          return {
+            directory: typeof result?.directory === 'string' ? result.directory : requestedDirectory,
+            docs,
+          }
+        }).finally(() => {
+          directoryLoads.delete(key)
+        })
+        directoryLoads.set(key, promise)
+      }
+      return promise
+    }
+
+    function buildFileWorkspace(domain, directory, docs, record) {
+      const documents = {}
+      for (const doc of docs) documents[doc.id] = doc
+      const order = []
+      const seen = new Set()
+      const recordOrder = Array.isArray(record?.documentOrder) ? record.documentOrder : []
+      for (const id of recordOrder) {
+        if (typeof id === 'string' && documents[id] !== undefined && !seen.has(id)) {
+          seen.add(id)
+          order.push(id)
+        }
+      }
+      const recordActive = typeof record?.activeDocumentId === 'string'
+        && order.includes(record.activeDocumentId)
+        ? record.activeDocumentId
+        : null
+      return {
+        schemaVersion: 2,
+        workspaceId: directory,
+        workingDirectory: directory,
+        documents,
+        documentOrder: order,
+        activeDocumentId: recordActive ?? order[0] ?? null,
+      }
+    }
+
+    async function ensureFileWorkspace(domain, requestedDirectory, record) {
+      const { directory, docs } = await loadDirectoryRecord(domain, requestedDirectory)
+      const existing = workspaceStores.get(directory)
+      if (existing !== undefined) {
+        return { store: existing, workspace: existing.getSnapshot(), directory }
+      }
+      const workspace = buildFileWorkspace(domain, directory, docs, record)
+      const store = getWorkspaceStore(directory, workspace)
+      directorySyncedWorkspaces.set(directory, workspace)
+      return { store, workspace, directory }
+    }
+
+    function syncWorkspaceFiles(domain, directory, next) {
+      const previous = directorySyncedWorkspaces.get(directory) ?? null
+      const previousDocs = previous?.documents ?? {}
+      const nextDocs = next?.documents ?? {}
+      const writes = []
+      const deletes = []
+      for (const [id, doc] of Object.entries(nextDocs)) {
+        const before = previousDocs[id]
+        const changed = before === undefined
+          || before.markdown !== doc.markdown
+          || before.title !== doc.title
+          || before.updatedAt !== doc.updatedAt
+          || JSON.stringify(before.meta ?? null) !== JSON.stringify(doc.meta ?? null)
+        if (changed) {
+          writes.push({
+            name: domain.documents.documentFileName(doc),
+            content: domain.documents.documentFileContent(doc),
+          })
+        }
+      }
+      for (const [id, doc] of Object.entries(previousDocs)) {
+        if (nextDocs[id] === undefined) deletes.push(domain.documents.documentFileName(doc))
+      }
+      directorySyncedWorkspaces.set(directory, next)
+      if (writes.length === 0 && deletes.length === 0) return Promise.resolve()
+      const previousChain = directorySyncChains.get(directory) ?? Promise.resolve()
+      const chain = previousChain.then(async () => {
+        for (const file of writes) {
+          await kgdRequest('/file', {
+            method: 'PUT',
+            body: { directory, name: file.name, content: file.content },
+          })
+        }
+        for (const name of deletes) {
+          await kgdRequest(`/file?directory=${encodeURIComponent(directory)}&name=${encodeURIComponent(name)}`, {
+            method: 'DELETE',
+          })
+        }
+      }).catch((error) => {
+        console.error('dsh-kgd: file sync failed', error)
+      }).finally(() => {
+        if (directorySyncChains.get(directory) === chain) directorySyncChains.delete(directory)
+      })
+      directorySyncChains.set(directory, chain)
+      return chain
     }
 
     // ---------------------------------------------------------------------
@@ -257,53 +413,74 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Connect a component to the store for `record.workspaceId`. The canvas
-     * passes `seed: true` so the first new tab gets the mock documents; the
-     * editor panel only attaches to the existing store.
+     * Connect to the workspace store backed by the working directory's
+     * Markdown files. The canvas attaches the file persister; the editor panel
+     * only reads the same store. The store keeps the active tab and tab order
+     * in the Plaza record and writes document content to the files.
      */
-    function useWorkspaceConnection({ record, status, domain, onChange, seed, persist = true }) {
-      const [store, setStore] = useState(null)
-      const seededRef = useRef(false)
+    function useWorkspaceConnection({ record, status, domain, onChange, persist = true }) {
+      const [loaded, setLoaded] = useState(null)
+      const [error, setError] = useState(null)
+      const [tick, setTick] = useState(0)
       const onChangeRef = useRef(onChange)
       onChangeRef.current = onChange
+      const requestedDirectory = typeof record?.workingDirectory === 'string' && record.workingDirectory !== ''
+        ? record.workingDirectory
+        : null
+      const requestedDirectoryRef = useRef(requestedDirectory)
+      requestedDirectoryRef.current = requestedDirectory
+      const loadedRef = useRef(loaded)
+      loadedRef.current = loaded
 
       useEffect(() => {
-        if (domain === null) return
-        const candidate = record !== null && typeof record === 'object'
-          ? domain.documents.normalizeWorkspace(record, {
-              workspaceId: typeof record.workspaceId === 'string' ? record.workspaceId : 'ws-legacy',
-            })
-          : null
-        if (candidate !== null) {
-          const next = getWorkspaceStore(candidate.workspaceId, candidate)
-          setStore((current) => (current === next ? current : next))
-          return
-        }
-        if (seed !== true) {
-          // The canvas seeds a new tab; until its record arrives the editor
-          // panel must not keep displaying a previously selected tab's
-          // workspace while the new record is loading.
-          setStore((current) => (current === null ? current : null))
-          return
-        }
-        if (seed === true && status === 'ready' && !seededRef.current) {
-          seededRef.current = true
-          const seeded = domain.documents.seedWorkspace(domain.db, domain.graph.DOCUMENT_SEEDS, {
-            now: nowIso(),
-          })
-          onChangeRef.current(seeded)
-          const next = getWorkspaceStore(seeded.workspaceId, seeded)
-          setStore((current) => (current === next ? current : next))
-        }
-      }, [domain, record, status, seed])
+        if (domain === null || status !== 'ready') return undefined
+        let cancelled = false
+        setError(null)
+        ensureFileWorkspace(domain, requestedDirectory, record).then((result) => {
+          if (cancelled) return
+          setLoaded((current) => (
+            current !== null && current.store === result.store && current.directory === result.directory
+              ? current
+              : result
+          ))
+          if (persist) onChangeRef.current?.(result.store.getSnapshot())
+        }).catch((cause) => {
+          if (cancelled) return
+          setError(cause)
+          setLoaded(null)
+        })
+        return () => { cancelled = true }
+      }, [domain, status, requestedDirectory, tick])
 
       useEffect(() => {
-        if (store === null || persist !== true) return undefined
-        return store.attachPersist((next) => onChangeRef.current(next))
-      }, [store, persist])
+        if (loaded === null || persist !== true || domain === null) return undefined
+        const store = loaded.store
+        const directory = loaded.directory
+        return store.attachPersist((next) => {
+          void syncWorkspaceFiles(domain, directory, next)
+          const currentRequest = requestedDirectoryRef.current
+          const current = currentRequest === directory
+            || (currentRequest === null && loadedRef.current?.directory === directory)
+          if (current) onChangeRef.current?.(next)
+        })
+      }, [loaded, persist, domain])
 
-      const workspace = useWorkspaceSnapshot(store)
-      return { store, workspace }
+      const workspace = useWorkspaceSnapshot(loaded?.store ?? null)
+      const db = useMemo(() => (
+        domain === null || workspace === null ? null : databaseForWorkspace(domain, workspace)
+      ), [domain, workspace])
+      return {
+        store: loaded?.store ?? null,
+        workspace,
+        db,
+        directory: loaded?.directory ?? null,
+        loading: loaded === null && error === null,
+        error,
+        retry: () => {
+          setError(null)
+          setTick((value) => value + 1)
+        },
+      }
     }
 
     // ---------------------------------------------------------------------
@@ -312,24 +489,33 @@ window.__ModuleLoader__.load({
     const en = {
       viewLabel: 'Ontology Documents',
       documents: 'Documents',
-      documentsCount: (n) => `${n} document${n === 1 ? '' : 's'}`,
-      relationshipsCount: (n) => `${n} relationship${n === 1 ? '' : 's'}`,
-      newDocument: 'New document',
-      newDocumentFor: 'Document for entity',
-      chooseEntity: 'Choose an entity…',
-      createOrOpen: 'Open or create',
-      noDocuments: 'No documents yet. Choose an entity below to create its document.',
-      noDocumentSelected: 'No document selected. Create or open a document from the list.',
+      workingDirectory: 'Working directory',
+      workingDirectoryPlaceholder: '/absolute/path/to/documents',
+      apply: 'Apply',
+      newFileName: 'New file name',
+      createFile: 'New file',
+      openExistingFile: 'Open existing Markdown file',
+      invalidFileName: 'Enter a valid file name.',
+      fileExists: 'A file with this name already exists.',
+      closeTab: 'Close tab',
+      close: 'Close',
+      filterFiles: 'Filter files…',
+      noFiles: 'No Markdown files in this working directory.',
+      fileOpenTag: 'Open',
+      noDocuments: 'No open documents. Use + to open an existing file or create a new one.',
+      noDocumentSelected: 'No document selected. Use + or create a new file.',
       loadingDomain: 'Loading document model…',
       loadingWorkspace: 'Preparing documents…',
       loadingEditor: 'Loading Tiptap editor…',
       loadError: 'Could not load the document model',
+      workspaceError: 'Could not load the working directory',
       editorLoadError: 'Could not load the Tiptap editor',
       recordError: 'Could not load this tab’s document workspace.',
       retry: 'Retry',
       references: 'References',
       backlinks: 'Backlinks',
       relationships: 'Relationships',
+      file: 'File',
       noReferences: 'No document references yet.',
       noBacklinks: 'No other document links here yet.',
       missingDocument: 'Missing document',
@@ -360,8 +546,6 @@ window.__ModuleLoader__.load({
       classLinksNote: 'Class labels are references only; ontology-level constraints are not enforced yet.',
       searchPlaceholder: 'Search entities and classes…',
       searchAria: 'Search entities and classes',
-      searchButton: 'Search',
-      searchButtonTitle: 'Search entities and classes (Ctrl+Enter)',
       searchAll: 'All',
       searchEntities: 'Entities',
       searchClasses: 'Classes',
@@ -402,18 +586,20 @@ window.__ModuleLoader__.load({
         gap: 10px; flex-wrap: wrap; min-width: 0; padding: 8px 14px;
         border-bottom: 1px solid var(--dsw-alias-border-l1);
         background: var(--dsw-alias-bg-layer-1); }
-      .dsw-kgd-nav-summary { flex: none; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-      .dsw-kgd-nav-title { font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
-        text-transform: uppercase; color: var(--dsw-alias-label-secondary); }
-      .dsw-kgd-nav-count { font-size: 11px; line-height: 16px;
-        color: var(--dsw-alias-label-secondary); }
       .dsw-kgd-nav-new { flex: none; display: flex; align-items: center; gap: 6px;
         flex-wrap: wrap; min-width: 0; }
-      .dsw-kgd-nav-new .dsw-kgd-label { margin: 0; white-space: nowrap; }
-      .dsw-kgd-nav-new .dsw-kgd-select { width: auto; min-width: 150px; max-width: 220px; }
+      .dsw-kgd-nav-new .dsw-kgd-newfile-input { width: 170px; max-width: 40vw; }
       .dsw-kgd-nav-new .dsw-kgd-button { width: auto; white-space: nowrap; }
       .dsw-kgd-doclist { flex: 1 1 220px; display: flex; align-items: center; gap: 2px;
         min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 0; }
+      .dsw-kgd-doc-add { appearance: none; -webkit-appearance: none; flex: none;
+        width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center;
+        padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent;
+        color: var(--dsw-alias-label-secondary); font-size: 18px; line-height: 1; cursor: pointer; }
+      .dsw-kgd-doc-add:hover { color: var(--dsw-alias-label-primary);
+        background: var(--dsw-alias-bg-layer-2); }
+      .dsw-kgd-doc-add:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary);
+        outline-offset: 1px; }
       .dsw-kgd-doc-tab { display: inline-flex; align-items: center; gap: 2px; flex: none;
         box-sizing: border-box; border: 1px solid transparent; border-radius: 6px;
         padding: 0 4px 0 2px; user-select: none; }
@@ -459,10 +645,16 @@ window.__ModuleLoader__.load({
       .dsw-kgd-button:hover { background: var(--dsw-alias-bg-layer-1); }
       .dsw-kgd-button:disabled { opacity: 0.5; cursor: default; }
       .dsw-kgd-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-      .dsw-kgd-toolbar { flex: none; display: flex; align-items: center; gap: 3px; flex-wrap: wrap;
-        padding: 0 0 8px; margin-bottom: 12px;
-        border-bottom: 1px solid var(--dsw-alias-border-l1);
-        background: transparent; }
+      .dsw-kgd-selection-toolbar { position: fixed; z-index: 1100; box-sizing: border-box;
+        max-width: calc(100vw - 16px); padding: 4px 6px; border: 0;
+        border-radius: var(--dsw-radius-lg, 12px);
+        --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
+        background: var(--dsw-menu-surface-fill, var(--dsw-alias-bg-overlay));
+        backdrop-filter: var(--dsw-menu-backdrop-filter, none);
+        color: var(--dsw-alias-label-primary);
+        box-shadow: var(--dsw-elevation-prominent, 0 8px 24px rgba(0, 0, 0, 0.28)); }
+      .dsw-kgd-toolbar { display: flex; align-items: center; gap: 3px; flex-wrap: wrap;
+        padding: 0; margin: 0; border: 0; background: transparent; }
       .dsw-kgd-tool { appearance: none; -webkit-appearance: none; border: 1px solid transparent;
         border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary);
         font-size: 11.5px; line-height: 20px; min-width: 24px; padding: 1px 6px; cursor: pointer; }
@@ -565,12 +757,58 @@ window.__ModuleLoader__.load({
       .dsw-kgd-palette-foot { flex: none; border-top: 0.5px solid var(--dsw-alias-border-l2);
         padding: 6px 10px; color: var(--dsw-alias-label-tertiary); font-size: 10.5px;
         line-height: 15px; }
+      .dsw-kgd-filepicker-backdrop { position: fixed; inset: 0; z-index: 1200;
+        display: flex; align-items: center; justify-content: center; padding: 24px;
+        box-sizing: border-box; background: rgba(0, 0, 0, 0.35); }
+      .dsw-kgd-filepicker { width: min(420px, calc(100vw - 32px));
+        max-height: min(520px, calc(100vh - 48px)); display: flex; flex-direction: column;
+        overflow: hidden; border: 0; border-radius: var(--dsw-radius-lg, 12px);
+        --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
+        --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+        --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+        background: var(--dsw-menu-surface-fill, var(--dsw-alias-bg-overlay));
+        backdrop-filter: var(--dsw-menu-backdrop-filter, none);
+        color: var(--dsw-alias-label-primary);
+        box-shadow: var(--dsw-elevation-prominent, 0 12px 40px rgba(0, 0, 0, 0.3));
+        font-family: inherit; font-size: 13px; line-height: 20px; }
+      .dsw-kgd-filepicker-head { flex: none; display: flex; align-items: center;
+        justify-content: space-between; gap: 8px; padding: 10px 12px;
+        border-bottom: 0.5px solid var(--dsw-alias-border-l2); }
+      .dsw-kgd-filepicker-title { font-size: 13px; font-weight: 600; }
+      .dsw-kgd-filepicker-close { appearance: none; -webkit-appearance: none; flex: none;
+        width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
+        border: 0; border-radius: 6px; background: transparent; padding: 0;
+        color: var(--dsw-alias-label-secondary); font-size: 16px; line-height: 1; cursor: pointer; }
+      .dsw-kgd-filepicker-close:hover { color: var(--dsw-alias-label-primary);
+        background: var(--dsw-alias-interactive-bg-hover); }
+      .dsw-kgd-filepicker-search { flex: none; box-sizing: border-box; margin: 8px 12px;
+        padding: 6px 9px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 6px;
+        background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary);
+        font: inherit; font-size: 12.5px; line-height: 19px; outline: none; }
+      .dsw-kgd-filepicker-search:focus { border-color: var(--dsw-alias-brand-primary); }
+      .dsw-kgd-filepicker-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 6px 8px; }
+      .dsw-kgd-filepicker-row { appearance: none; -webkit-appearance: none; display: flex;
+        align-items: center; justify-content: space-between; gap: 8px; width: 100%;
+        box-sizing: border-box; border: 0; border-radius: var(--dsw-radius-md, 8px);
+        background: transparent; color: var(--dsw-alias-label-primary);
+        font: inherit; font-size: 12.5px; line-height: 19px; text-align: left;
+        padding: 6px 8px; cursor: pointer; }
+      .dsw-kgd-filepicker-row:hover { background: var(--dsw-alias-interactive-bg-hover); }
+      .dsw-kgd-filepicker-row:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary);
+        outline-offset: -2px; }
+      .dsw-kgd-filepicker-row-open { color: var(--dsw-alias-label-secondary); }
+      .dsw-kgd-filepicker-open-tag { flex: none; font-size: 10px; line-height: 15px;
+        color: var(--dsw-alias-label-tertiary); text-transform: uppercase;
+        letter-spacing: 0.06em; }
       @media (prefers-reduced-motion: reduce) {
         .dsw-kgd-palette-tab { transition: none; }
       }
       .dsw-kgd-panel { padding: 2px 0 20px; font-size: 12.5px; line-height: 1.55;
         color: var(--dsw-alias-label-primary); }
       .dsw-kgd-panel-section { margin-bottom: 16px; }
+      .dsw-kgd-dirrow { display: flex; align-items: center; gap: 6px; }
+      .dsw-kgd-dirrow .dsw-kgd-input { flex: 1; min-width: 0; width: auto; }
+      .dsw-kgd-dirrow .dsw-kgd-dir-apply { width: auto; white-space: nowrap; flex: none; }
       .dsw-kgd-panel-heading { margin-bottom: 6px; font-size: 10.5px; font-weight: 600;
         letter-spacing: 0.06em; text-transform: uppercase; color: var(--dsw-alias-label-secondary); }
       .dsw-kgd-info-row { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
@@ -631,7 +869,6 @@ window.__ModuleLoader__.load({
       db,
       editorChunk,
       onContentChange,
-      onEnsureDocument,
       onOpenDocument,
     }) {
       const containerRef = useRef(null)
@@ -644,16 +881,12 @@ window.__ModuleLoader__.load({
       const paletteRef = useRef(null)
       const searchInputRef = useRef(null)
       const activeRowRef = useRef(null)
-      const toolbarHost = React.useSyncExternalStore(
-        editorToolbarHostStore.subscribe,
-        editorToolbarHostStore.getSnapshot,
-      )
+      const selectionToolbarRef = useRef(null)
+      const editorFocusedRef = useRef(false)
 
       const onContentChangeRef = useRef(onContentChange)
-      const onEnsureDocumentRef = useRef(onEnsureDocument)
       const onOpenDocumentRef = useRef(onOpenDocument)
       onContentChangeRef.current = onContentChange
-      onEnsureDocumentRef.current = onEnsureDocument
       onOpenDocumentRef.current = onOpenDocument
 
       const paletteQuery = palette?.query ?? ''
@@ -701,9 +934,6 @@ window.__ModuleLoader__.load({
       function insertResult(result) {
         const editor = editorRef.current
         if (editor === null || result === null || result === undefined) return
-        if (result.kind === 'entity' && typeof onEnsureDocumentRef.current === 'function') {
-          onEnsureDocumentRef.current(result.id)
-        }
         const content = editorChunk.referenceInsertion(result)
         if (!Array.isArray(content) || content.length === 0) {
           closePalette(true)
@@ -740,6 +970,19 @@ window.__ModuleLoader__.load({
             },
             onUpdate: ({ editor: instance }) => {
               if (!cancelled) onContentChangeRef.current?.(instance.getMarkdown())
+            },
+            onFocus: () => {
+              if (cancelled) return
+              editorFocusedRef.current = true
+              forceToolbar((value) => value + 1)
+            },
+            onBlur: (props) => {
+              if (cancelled) return
+              const next = props?.event?.relatedTarget
+              if (next instanceof Node && selectionToolbarRef.current !== null
+                && selectionToolbarRef.current.contains(next)) return
+              editorFocusedRef.current = false
+              forceToolbar((value) => value + 1)
             },
             onTransaction: () => {
               if (!cancelled) forceToolbar((value) => value + 1)
@@ -889,15 +1132,6 @@ window.__ModuleLoader__.load({
         }, label)
         if (!ready) return null
         return h('div', { className: 'dsw-kgd-toolbar', role: 'toolbar', 'aria-label': en.toolbar },
-          h('button', {
-            type: 'button',
-            className: 'dsw-kgd-tool',
-            title: en.searchButtonTitle,
-            'aria-label': en.searchButtonTitle,
-            onMouseDown: (event) => event.preventDefault(),
-            onClick: () => openPalette(),
-          }, en.searchButton),
-          h('span', { className: 'dsw-kgd-tool-sep' }),
           h('select', {
             className: 'dsw-kgd-select dsw-kgd-heading-select',
             value: headingValue,
@@ -1035,37 +1269,151 @@ window.__ModuleLoader__.load({
             },
               h('div', { className: 'dsw-kgd-content', ref: containerRef })))
 
+      let selectionToolbar = null
+      const editor = editorRef.current
+      if (status === 'ready' && editor !== null && palette === null && editorFocusedRef.current) {
+        const selection = editor.state.selection
+        if (selection !== null && !selection.empty) {
+          try {
+            const anchor = selectionAnchorRect(editor, selection)
+            const viewportWidth = typeof window === 'undefined' ? 0 : window.innerWidth
+            const half = viewportWidth > 0 ? Math.min(220, Math.max(0, viewportWidth / 2 - 8)) : 220
+            const left = viewportWidth > 0
+              ? Math.min(Math.max(anchor.center, half + 8), Math.max(half + 8, viewportWidth - half - 8))
+              : anchor.center
+            const placeBelow = anchor.top < 64
+            selectionToolbar = h('div', {
+              ref: selectionToolbarRef,
+              className: 'dsw-kgd-selection-toolbar',
+              style: {
+                left: `${left}px`,
+                top: `${placeBelow ? anchor.bottom + 8 : anchor.top - 8}px`,
+                transform: placeBelow ? 'translateX(-50%)' : 'translate(-50%, -100%)',
+              },
+              onBlur: (event) => {
+                const next = event.relatedTarget
+                if (next instanceof Node && event.currentTarget.contains(next)) return
+                if (next instanceof Node && editorRef.current?.view?.dom?.contains(next)) return
+                editorFocusedRef.current = false
+                forceToolbar((value) => value + 1)
+              },
+            }, renderToolbar())
+          } catch (error) {
+            selectionToolbar = null
+          }
+        }
+      }
+
       return h(React.Fragment, null,
-        toolbarHost !== null && typeof ReactDOM.createPortal === 'function'
-          ? ReactDOM.createPortal(renderToolbar(), toolbarHost)
-          : null,
         editorBody,
+        selectionToolbar,
         renderPalette())
+    }
+
+    function FilePickerDialog({ files, openIds, onOpen, onClose }) {
+      const [query, setQuery] = useState('')
+      const inputRef = useRef(null)
+      useEffect(() => {
+        inputRef.current?.focus()
+      }, [])
+      useEffect(() => {
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') return
+          event.preventDefault()
+          onClose()
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+      }, [onClose])
+      const normalized = query.trim().toLowerCase()
+      const visible = normalized === ''
+        ? files
+        : files.filter((file) => file.name.toLowerCase().includes(normalized))
+      return h('div', {
+        className: 'dsw-kgd-filepicker-backdrop',
+        onMouseDown: (event) => {
+          if (event.target === event.currentTarget) onClose()
+        },
+      },
+        h('div', {
+          className: 'dsw-kgd-filepicker',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-label': en.openExistingFile,
+        },
+          h('div', { className: 'dsw-kgd-filepicker-head' },
+            h('div', { className: 'dsw-kgd-filepicker-title' }, en.openExistingFile),
+            h('button', {
+              type: 'button',
+              className: 'dsw-kgd-filepicker-close',
+              'aria-label': en.close,
+              title: en.close,
+              onClick: onClose,
+            }, '×')),
+          h('input', {
+            ref: inputRef,
+            type: 'search',
+            className: 'dsw-kgd-filepicker-search',
+            placeholder: en.filterFiles,
+            'aria-label': en.filterFiles,
+            value: query,
+            spellCheck: false,
+            onChange: (event) => setQuery(event.target.value),
+          }),
+          h('div', { className: 'dsw-kgd-filepicker-list' },
+            visible.length === 0
+              ? h('div', { className: 'dsw-kgd-palette-empty' }, en.noFiles)
+              : visible.map((file) => h('button', {
+                  key: file.id,
+                  type: 'button',
+                  className: cx('dsw-kgd-filepicker-row',
+                    openIds.has(file.id) && 'dsw-kgd-filepicker-row-open'),
+                  onClick: () => onOpen(file.id),
+                },
+                  h('span', null, file.name),
+                  openIds.has(file.id)
+                    ? h('span', { className: 'dsw-kgd-filepicker-open-tag' }, en.fileOpenTag)
+                    : null)))))
     }
 
     // ---------------------------------------------------------------------
     // Canvas
     // ---------------------------------------------------------------------
-    function DocumentCanvas({ record, status, onChange }) {
+    function DocumentCanvas({ record, status, onChange, registerPanelInset }) {
       const { domain, error, retry } = useDomain()
-      const { store, workspace } = useWorkspaceConnection({
+      const { store, workspace, db, loading: workspaceLoading, error: workspaceError, retry: retryWorkspace } = useWorkspaceConnection({
         record,
         status,
         domain,
         onChange,
-        seed: true,
       })
-      const [createEntityId, setCreateEntityId] = useState('')
+      const [newFileName, setNewFileName] = useState('')
       const [notice, setNotice] = useState(null)
       const [dragDocId, setDragDocId] = useState(null)
       const [dropHint, setDropHint] = useState(null)
-
-      const relationships = useMemo(() => {
-        if (domain === null || workspace === null) {
-          return { edges: [], outgoing: {}, incoming: {}, unresolved: [], selfReferences: [] }
+      const [filePickerOpen, setFilePickerOpen] = useState(false)
+      const navObserverRef = useRef(null)
+      const navRef = React.useCallback((node) => {
+        if (navObserverRef.current !== null) {
+          navObserverRef.current.disconnect()
+          navObserverRef.current = null
         }
-        return domain.documents.buildRelationships(workspace)
-      }, [domain, workspace])
+        if (typeof registerPanelInset !== 'function') return
+        if (node === null) {
+          registerPanelInset(0)
+          return
+        }
+        const report = () => registerPanelInset(Math.ceil(node.getBoundingClientRect().height))
+        report()
+        if (typeof ResizeObserver !== 'undefined') {
+          navObserverRef.current = new ResizeObserver(report)
+          navObserverRef.current.observe(node)
+        }
+      }, [registerPanelInset])
+
+      useEffect(() => () => {
+        if (typeof registerPanelInset === 'function') registerPanelInset(0)
+      }, [registerPanelInset])
 
       useEffect(() => {
         if (store === null) return undefined
@@ -1098,27 +1446,36 @@ window.__ModuleLoader__.load({
         return h('div', { className: 'dsw-kgd' },
           h('div', { className: 'dsw-kgd-state' }, en.loadingDomain))
       }
+      if (workspaceError !== null) {
+        return h('div', { className: 'dsw-kgd' },
+          h('div', { className: 'dsw-kgd-state dsw-kgd-state-error' },
+            h('div', { className: 'dsw-kgd-state-title' }, en.workspaceError),
+            h('div', null, errorText(workspaceError)),
+            h('button', { type: 'button', className: 'dsw-kgd-button', onClick: retryWorkspace }, en.retry)))
+      }
       if (status === 'error' && store === null) {
         return h('div', { className: 'dsw-kgd' },
           h('div', { className: 'dsw-kgd-state dsw-kgd-state-error' }, en.recordError))
       }
-      if (store === null || workspace === null) {
+      if (workspaceLoading || store === null || workspace === null) {
         return h('div', { className: 'dsw-kgd' },
           h('div', { className: 'dsw-kgd-state' }, en.loadingWorkspace))
       }
 
       const docs = domain.documents.listDocuments(workspace)
+      const allFiles = Object.values(workspace.documents ?? {})
+        .map((doc) => ({ id: doc.id, name: domain.documents.documentFileName(doc) }))
+        .sort((left, right) => left.name.localeCompare(right.name))
       const activeDoc = workspace.activeDocumentId === null
         ? null
         : (workspace.documents[workspace.activeDocumentId] ?? null)
-      const entities = domain.db.listEntities()
 
       const selectDocument = (id) => {
         store.update((current) => domain.documents.activateDocument(current, id))
         store.flush()
       }
-      const deleteDocumentById = (id) => {
-        store.update((current) => domain.documents.deleteDocument(current, id))
+      const closeDocumentById = (id) => {
+        store.update((current) => domain.documents.closeDocument(current, id))
         store.flush()
         setDragDocId(null)
         setDropHint(null)
@@ -1165,62 +1522,73 @@ window.__ModuleLoader__.load({
         endDocDrag()
       }
       const openDocumentById = (id) => {
-        const entity = domain.db.getEntity(id)
-        if (entity === null) {
-          if (workspace.documents[id] !== undefined) selectDocument(id)
-          else setNotice(en.missingLinkNotice(id))
+        if (workspace.documents[id] === undefined) {
+          setNotice(en.missingLinkNotice(id))
           return
         }
-        store.update((current) => domain.documents.openOrCreateDocument(current, entity, nowIso()).workspace)
-        store.flush()
-      }
-      const ensureDocumentForEntity = (id) => {
-        const entity = domain.db.getEntity(id)
-        if (entity === null) return
-        store.update((current) => {
-          const result = domain.documents.ensureDocument(current, entity, nowIso())
-          return result.created ? result.workspace : current
-        })
-        store.flush()
+        selectDocument(id)
       }
       const updateMarkdown = (id, markdown) => {
         store.update((current) => domain.documents.setDocumentMarkdown(current, id, markdown, nowIso()))
       }
-      const createOrOpen = () => {
-        if (createEntityId === '') return
-        const entity = domain.db.getEntity(createEntityId)
-        if (entity === null) return
-        store.update((current) => domain.documents.openOrCreateDocument(current, entity, nowIso()).workspace)
+      const createFile = () => {
+        const id = domain.documents.normalizeDocumentFileId(newFileName)
+        if (id === '') {
+          setNotice(en.invalidFileName)
+          return
+        }
+        if (workspace.documents[id] !== undefined) {
+          setNotice(en.fileExists)
+          return
+        }
+        store.update((current) => domain.documents.addDocument(current, {
+          id,
+          title: id,
+          markdown: `# ${id}\n`,
+        }, nowIso()))
         store.flush()
-        setCreateEntityId('')
+        setNewFileName('')
       }
+      const openFileTab = (id) => {
+        selectDocument(id)
+        setFilePickerOpen(false)
+      }
+      const openExistingButton = h('button', {
+        type: 'button',
+        className: 'dsw-kgd-doc-add',
+        title: en.openExistingFile,
+        'aria-label': en.openExistingFile,
+        onClick: () => setFilePickerOpen(true),
+      }, '+')
 
       return h('div', { className: 'dsw-kgd' },
-        h('nav', { className: 'dsw-kgd-nav', 'aria-label': en.documents },
-          h('div', { className: 'dsw-kgd-nav-summary' },
-            h('div', { className: 'dsw-kgd-nav-title' }, en.documents),
-            h('div', { className: 'dsw-kgd-nav-count' },
-              `${en.documentsCount(docs.length)} · ${en.relationshipsCount(relationships.edges.length)}`)),
+        h('nav', { ref: navRef, className: 'dsw-kgd-nav', 'aria-label': en.documents },
           h('div', { className: 'dsw-kgd-nav-new' },
-            h('label', { className: 'dsw-kgd-label', htmlFor: 'dsw-kgd-new-entity' }, en.newDocumentFor),
-            h('select', {
-              id: 'dsw-kgd-new-entity',
-              className: 'dsw-kgd-select',
-              value: createEntityId,
-              onChange: (event) => setCreateEntityId(event.target.value),
-            },
-              h('option', { value: '' }, en.chooseEntity),
-              entities.map((entity) => h('option', { key: entity.id, value: entity.id }, entity.label))),
+            h('input', {
+              type: 'text',
+              className: 'dsw-kgd-input dsw-kgd-newfile-input',
+              value: newFileName,
+              placeholder: en.newFileName,
+              'aria-label': en.newFileName,
+              spellCheck: false,
+              onChange: (event) => setNewFileName(event.target.value),
+              onKeyDown: (event) => {
+                if (event.key !== 'Enter') return
+                event.preventDefault()
+                createFile()
+              },
+            }),
             h('button', {
               type: 'button',
-              className: 'dsw-kgd-button',
-              disabled: createEntityId === '',
-              onClick: createOrOpen,
-            }, en.createOrOpen)),
+              className: 'dsw-kgd-button dsw-kgd-newfile-button',
+              disabled: newFileName.trim() === '',
+              onClick: createFile,
+            }, en.createFile)),
           h('div', { className: 'dsw-kgd-doclist', role: 'tablist', 'aria-label': en.documents },
             docs.length === 0
               ? h('div', { className: 'dsw-kgd-note', style: { padding: '8px' } }, en.noDocuments)
               : docs.map((doc) => {
+                  const fileName = domain.documents.documentFileName(doc)
                   const active = workspace.activeDocumentId === doc.id
                   const dragging = dragDocId === doc.id
                   const dropSide = dropHint !== null && dropHint.docId === doc.id && !dragging
@@ -1240,22 +1608,22 @@ window.__ModuleLoader__.load({
                       role: 'tab',
                       'aria-selected': active ? 'true' : 'false',
                       className: 'dsw-kgd-doc-tab-label',
-                      title: doc.title,
+                      title: fileName,
                       draggable: true,
                       onDragStart: (event) => startDocDrag(event, doc.id),
                       onDragEnd: endDocDrag,
                       onClick: () => selectDocument(doc.id),
-                    }, doc.title),
+                    }, fileName),
                     h('button', {
                       type: 'button',
                       className: 'dsw-kgd-doc-tab-close',
-                      'aria-label': `${en.deleteDocument} ${doc.title}`,
-                      title: `${en.deleteDocument} ${doc.title}`,
+                      'aria-label': `${en.closeTab} ${fileName}`,
+                      title: `${en.closeTab} ${fileName}`,
                       draggable: false,
                       onDragStart: (event) => event.preventDefault(),
-                      onClick: () => deleteDocumentById(doc.id),
+                      onClick: () => closeDocumentById(doc.id),
                     }, '×'))
-                }))),
+                }), openExistingButton)),
         h('main', { className: 'dsw-kgd-main' },
           activeDoc === null
             ? h('div', { className: 'dsw-kgd-state' }, en.noDocumentSelected)
@@ -1263,13 +1631,20 @@ window.__ModuleLoader__.load({
                 key: activeDoc.id,
                 documentId: activeDoc.id,
                 initialMarkdown: activeDoc.markdown,
-                db: domain.db,
+                db,
                 editorChunk: domain.editor,
                 onContentChange: (markdown) => updateMarkdown(activeDoc.id, markdown),
-                onEnsureDocument: ensureDocumentForEntity,
                 onOpenDocument: openDocumentById,
               })),
-        notice !== null ? h('div', { className: 'dsw-kgd-toast', role: 'status' }, notice) : null)
+        notice !== null ? h('div', { className: 'dsw-kgd-toast', role: 'status' }, notice) : null,
+        filePickerOpen
+          ? h(FilePickerDialog, {
+              files: allFiles,
+              openIds: new Set(docs.map((doc) => doc.id)),
+              onOpen: openFileTab,
+              onClose: () => setFilePickerOpen(false),
+            })
+          : null)
     }
 
     // ---------------------------------------------------------------------
@@ -1312,19 +1687,27 @@ window.__ModuleLoader__.load({
 
     function DocumentEditorPanel({ record, status, onChange }) {
       const { domain, error, retry } = useDomain()
-      const { store, workspace } = useWorkspaceConnection({
+      const { store, workspace, db, directory, loading: workspaceLoading, error: workspaceError, retry: retryWorkspace } = useWorkspaceConnection({
         record,
         status,
         domain,
         onChange,
-        seed: false,
         persist: false,
       })
       const [confirmDelete, setConfirmDelete] = useState(false)
       const [copyState, setCopyState] = useState('idle')
-      const toolbarHostRef = React.useCallback((node) => {
-        editorToolbarHostStore.set(node)
-      }, [])
+      const [dirDraft, setDirDraft] = useState('')
+      const currentDirectory = directory
+        ?? (typeof record?.workingDirectory === 'string' ? record.workingDirectory : '')
+
+      useEffect(() => {
+        setDirDraft(currentDirectory)
+      }, [currentDirectory])
+      const applyDirectory = () => {
+        const next = dirDraft.trim()
+        if (next === '' || next === currentDirectory) return
+        onChange({ workingDirectory: next, documentOrder: [], activeDocumentId: null })
+      }
 
       const relationships = useMemo(() => {
         if (domain === null || workspace === null) {
@@ -1345,6 +1728,30 @@ window.__ModuleLoader__.load({
         return () => clearTimeout(timer)
       }, [copyState])
 
+      const workingDirectorySection = h('div', { className: 'dsw-kgd-panel-section' },
+        h('div', { className: 'dsw-kgd-panel-heading' }, en.workingDirectory),
+        h('div', { className: 'dsw-kgd-dirrow' },
+          h('input', {
+            type: 'text',
+            className: 'dsw-kgd-input',
+            value: dirDraft,
+            placeholder: en.workingDirectoryPlaceholder,
+            'aria-label': en.workingDirectory,
+            spellCheck: false,
+            onChange: (event) => setDirDraft(event.target.value),
+            onKeyDown: (event) => {
+              if (event.key !== 'Enter') return
+              event.preventDefault()
+              applyDirectory()
+            },
+          }),
+          h('button', {
+            type: 'button',
+            className: 'dsw-kgd-button dsw-kgd-dir-apply',
+            disabled: dirDraft.trim() === '' || dirDraft.trim() === currentDirectory,
+            onClick: applyDirectory,
+          }, en.apply)))
+
       if (error !== null) {
         return h('div', { className: 'dsw-kgd-panel' },
           h('div', { className: 'dsw-kgd-note dsw-kgd-inline-error' }, `${en.loadError}: ${errorText(error)}`),
@@ -1352,22 +1759,34 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', className: 'dsw-kgd-button', onClick: retry }, en.retry)))
       }
       if (domain === null) return h('div', { className: 'dsw-kgd-panel' }, h('div', { className: 'dsw-kgd-note' }, en.loadingDomain))
-      if (store === null || workspace === null) {
+      if (status === 'error' && store === null) {
+        return h('div', { className: 'dsw-kgd-panel' },
+          h('div', { className: 'dsw-kgd-note dsw-kgd-inline-error' }, en.recordError))
+      }
+      if (workspaceError !== null) {
+        return h('div', { className: 'dsw-kgd-panel' },
+          workingDirectorySection,
+          h('div', { className: 'dsw-kgd-note dsw-kgd-inline-error' }, `${en.workspaceError}: ${errorText(workspaceError)}`),
+          h('div', { style: { marginTop: '6px' } },
+            h('button', { type: 'button', className: 'dsw-kgd-button', onClick: retryWorkspace }, en.retry)))
+      }
+      if (workspaceLoading || store === null || workspace === null) {
         return h('div', { className: 'dsw-kgd-panel' }, h('div', { className: 'dsw-kgd-note' }, en.loadingWorkspace))
       }
 
       const doc = workspace.documents[activeId] ?? null
       if (doc === null) {
         return h('div', { className: 'dsw-kgd-panel' },
+          workingDirectorySection,
           h('div', { className: 'dsw-kgd-note' }, en.noActiveDocument))
       }
 
-      const entity = domain.db.getEntity(doc.entityId)
-      const classes = domain.db.entityClasses(doc.entityId)
+      const entity = db?.getEntity(doc.entityId) ?? null
+      const classes = db === null ? [] : db.entityClasses(doc.entityId)
       const outgoing = relationships.outgoing[doc.id] ?? []
       const incoming = relationships.incoming[doc.id] ?? []
       const docCount = workspace.documentOrder.length
-      const graphStats = domain.db.stats()
+      const graphStats = db?.stats() ?? { entities: 0, classes: 0 }
       const directClassIds = new Set(entity?.classIds ?? [])
 
       const openRelated = (id) => {
@@ -1403,7 +1822,7 @@ window.__ModuleLoader__.load({
           },
             target.title,
             h('span', { className: 'dsw-kgd-relation-meta' },
-              `${direction === 'out' ? '→' : '←'} ${entityLabel(domain, target.entityId)}`))
+              `${direction === 'out' ? '→' : '←'} ${entityLabel(db, target.entityId)}`))
         }
         return h('button', {
           key: `${direction}:${id}`,
@@ -1417,12 +1836,15 @@ window.__ModuleLoader__.load({
       }
 
       return h('div', { className: 'dsw-kgd-panel' },
-        h('div', { className: 'dsw-kgd-panel-toolbar', ref: toolbarHostRef }),
+        workingDirectorySection,
         h('div', { className: 'dsw-kgd-panel-section' },
           h('div', { className: 'dsw-kgd-panel-heading' }, en.metadata),
           h('label', { className: 'dsw-kgd-label' }, en.title),
           h(DocumentTitleField, { key: doc.id, value: doc.title, onCommit: commitTitle }),
           h('div', { style: { height: '8px' } }),
+          h('div', { className: 'dsw-kgd-info-row' },
+            h('span', { className: 'dsw-kgd-info-key' }, en.file),
+            h('span', { className: 'dsw-kgd-info-value dsw-kgd-mono' }, domain.documents.documentFileName(doc))),
           h('div', { className: 'dsw-kgd-info-row' },
             h('span', { className: 'dsw-kgd-info-key' }, en.entity),
             h('span', { className: 'dsw-kgd-info-value' }, entity?.label ?? doc.entityId)),

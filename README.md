@@ -1,12 +1,12 @@
 # dsh-kgd
 
-Markdown documents backed by Knowledge Graph entities and Ontology classes for
+File-backed Markdown documents with Ontology classes for
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) via
 [dsh-plaza](../dsh-plaza/README.md).
 
-Adds an **Ontology Documents** data view to Plaza. A workspace is a collection
-of Markdown documents; each document is bound to one entity from a **mock graph
-database** and describes it. The body is edited with
+Adds an **Ontology Documents** data view to Plaza that edits a working
+directory of Markdown files. Each file is one entity document with optional
+frontmatter metadata; the body is edited with
 [Tiptap](https://tiptap.dev) and stored as Markdown. Press **Ctrl+Enter** in a
 document to search entities and classes and insert their labels. A
 `dsh-doc://` link to another document creates a **relationship** between the two
@@ -19,89 +19,113 @@ current behavior and the unanswered questions are recorded in
 ## What it adds
 
 - An **Ontology Documents** tab in Plaza with:
-  - a **top row above the editor** with document tabs (title only, like
-    Plaza's tabs: drag to reorder, `×` to delete) and the **Document for
-    entity** picker with **Open or create** to the left of the tabs;
-  - a **formatting toolbar in the right-side editor panel** (Search, heading
-    selector, B/I/U/S, lists, quote, code, undo/redo);
+  - a **top row above the editor** with a new-file input + **New file** button
+    and open-document tabs (filename only, like Plaza's tabs: drag to reorder,
+    `×` to close). A **+** button at the right end of the tab row opens an
+    existing `.md` file from the working directory;
+  - a **selection toolbar** that pops up near selected text in the editor
+    (heading selector, B/I/U/S, lists, quote, code, undo/redo);
+  - a **Working directory** path field in the right-side panel;
   - a **Tiptap Markdown editor** in the main area;
   - a **search context menu** opened with **Ctrl+Enter** (or Meta+Enter on
-    macOS) near the caret, plus a **Search** toolbar button for mouse users.
-    It uses DSH's theme tokens (menu surface, elevation, hover/label/border
-    tokens), so it follows the active light or dark theme;
-  - a right-side editor panel with the document metadata, entity IRI and
-    classes, references, backlinks, Markdown source, workspace stats, and
-    document deletion;
+    macOS) near the caret. It uses DSH's theme tokens (menu surface,
+    elevation, hover/label/border tokens), so it follows the active light or
+    dark theme;
+  - a right-side editor panel starting below the document tabs bar, with the
+    document metadata, entity IRI and classes, references, backlinks, Markdown
+    source, workspace stats, and document deletion;
 - **Tiptap v3** loaded from pinned esm.sh ESM URLs, including
   `@tiptap/markdown`, so the editor body is parsed from and serialized back to
   Markdown.
-- A **mock graph database** (`src/client.graph.js`) with entities, classes,
-  class hierarchy, aliases, descriptions, ranked search, and seed documents.
-  The view only depends on the small `GraphDatabase` shape, so it can be
-  replaced by a real graph store later.
+- **Built-in ontology classes** (`src/client.graph.js`) with class hierarchy
+  and ranked search. Entities are derived from the Markdown files in the
+  working directory (their frontmatter supplies label, IRI, aliases, classes,
+  and description).
+- **Default working-directory files** in `documents/`: the former mock entities
+  (Knowledge graph, Ontology, Ada Lovelace, …) are now 14 Markdown files.
 - **Relationships from document references.** Each document has one entity;
   a `dsh-doc://` link to another document is a directed relationship
   (`from -> to`). Multiple mentions collapse to one relationship. Self
   references and references to missing documents are reported separately.
   Class references (`dsh-class://`) are labels only and do not create document
   relationships yet.
-- **Persistence** of the workspace through Plaza's per-tab record. Edits are
-  saved automatically (debounced) and active-document selection, titles,
-  relationships, and Markdown bodies survive leaving and re-entering the view.
+- **File persistence.** Create, read, update, and delete operate on `.md` files
+  in the working directory through the Host `/api/kgd` route. Edits are saved
+  automatically (debounced); open tabs, tab order, active file, and the
+  working directory are kept in Plaza's per-tab record. Closing a tab leaves
+  its file in the working directory; deletion is in the right panel.
 - A Host-side Plaza provider with a `transform(data) -> corpora` summary for
-  agent integrations. The transform lists documents and document relationships
-  and includes each Markdown body (bounded to 4000 characters per document).
+  agent integrations, plus the `/api/kgd` file API.
 
 ## Usage
 
 1. Install **dsh-plaza** and enable it.
 2. Install this bundle (`@local/dsh-kgd`) from this directory.
 3. Open Plaza and choose **+ → Ontology Documents**.
-4. A new tab starts with the mock graph's seed documents. Choose a document tab
-   from the row above the editor (the **Document for entity** picker and
-   **Open or create** sit to the left of the tabs) or create one for another entity
-   with that picker. Drag a tab left/right to reorder it; click its `×` to
-   delete that document. The formatting toolbar lives in the right-side editor
-   panel.
+4. A new tab uses the default working directory (`documents/`), which ships
+   the 14 former mock entities as Markdown files. Click **+** at the right end
+   of the tab row to pick an
+   existing `.md` file from that directory; it opens as a tab. Type a name in
+   the top-row **New file name** field and click **New file** to create and
+   open a file. Drag a tab left/right to reorder it; click its `×` to close
+   the tab while keeping its file. Delete a file from the right-side panel.
+   Select text in the editor to pop up the formatting toolbar.
 5. In the editor, press **Ctrl+Enter** to search entities and classes. Use
    **↑/↓**, **Enter**, and **Esc**; filter with **All / Entities / Classes**.
-   Selecting an entity inserts its label as a link to that entity's document.
-   If the entity has no document yet, a document is created for it.
-   The **Search** toolbar button opens the same palette for mouse users.
-6. Open the right-side editor panel to see the bound entity metadata, the
+   Entities come from the working directory's Markdown files; classes come
+   from the built-in ontology.
+6. Open the right-side editor panel to change the **Working directory**, see
+   the bound entity metadata, the
    **Relationships** section (references and backlinks), the Markdown source,
-   and workspace/graph stats. Collapse it with the fold button in its head,
+   and workspace/graph stats. Collapse it with Plaza's header editor toggle or
    reopen it from the collapsed right-edge **Editor** rail, or use Plaza's
    header panel toggle.
-7. Click a `dsh-doc://` link inside a document to open its document. Clicking a
-   link to an entity that has no document yet creates that document.
+7. Click a `dsh-doc://` link inside a document to open its file. A link to a
+   missing file is reported as missing.
 
 ## Document and reference model
 
-The workspace is the Plaza record:
+Each entity document is one Markdown file `<id>.md` in the working directory:
+
+```md
+---
+id: "knowledge-graph"
+label: "Knowledge graph"
+iri: "https://example.org/ontology#knowledgeGraph"
+aliases: ["KG"]
+classes: ["concept"]
+description: "A graph of entities and relationships described by an ontology."
+createdAt: "2026-01-01T00:00:00.000Z"
+updatedAt: "2026-01-01T00:00:00.000Z"
+---
+# Knowledge graph
+
+…
+```
+
+The filename (without `.md`) is the document/entity id; `label` is the editable
+display title. `iri`, `aliases`, `classes`, and `description` populate the
+entity metadata and the Ctrl+Enter entity search. Frontmatter values are JSON
+literals. The editor edits only the Markdown body; saving reattaches the
+frontmatter.
+
+The Plaza record for the tab keeps UI state and a mirror of the file-derived
+workspace:
 
 ```js
 {
-  schemaVersion: 1,
-  workspaceId: "ws-…",
-  documents: {
-    "knowledge-graph": {
-      id: "knowledge-graph",
-      entityId: "knowledge-graph",
-      title: "Knowledge graph",
-      markdown: "# Knowledge graph\n\n…",
-      createdAt: "2026-01-01T00:00:00.000Z",
-      updatedAt: "2026-01-01T00:00:00.000Z"
-    }
-  },
+  schemaVersion: 2,
+  workspaceId: "/abs/path/to/documents",
+  workingDirectory: "/abs/path/to/documents",
+  documents: { "knowledge-graph": { /* parsed file */ } },
   documentOrder: ["knowledge-graph", "ontology", "…"],
   activeDocumentId: "knowledge-graph"
 }
 ```
 
-`entityId` is the metadata that binds the document to an entity in the graph
-database. `title` is the editable display title (defaults to the entity label).
-`markdown` is the document's text content.
+`documentOrder` lists the **open tabs**; `documents` mirrors all files in the
+working directory so search, references, and the Host transform see closed
+files too. The Markdown files are the source of truth.
 
 Reference syntax in the Markdown body:
 
@@ -115,40 +139,39 @@ label; the target is the entity/document id. Deleting a document removes its
 document node; other documents keep their links, which then appear as
 unresolved references.
 
-## Mock graph database
+## Ontology classes and graph database
 
-The default dataset lives in `src/client.graph.js` and contains:
+The built-in ontology classes live in `src/client.graph.js`:
 
 - classes `Thing`, `Agent`, `Person`, `Organization`, `Artifact`, `Software`,
   `Document`, `Concept`, `Process` with `superClassId` links;
-- entities such as `Knowledge graph`, `Ontology`, `Entity`, `Relationship`,
-  `Resource Description Framework`, `DeepSeek Harness`, `Plaza`, `Tiptap`,
-  `Ontology Documents`, `Ada Lovelace`, `Charles Babbage`, and others;
-- aliases, descriptions, direct classes, and class hierarchy resolution;
-- ranked, case-insensitive search over label, aliases, id, IRI, class label,
-  superclass, and description;
-- seed Markdown documents for the core entities so relationships work on first
-  open.
+- class hierarchy resolution and ranked, case-insensitive search over labels,
+  aliases, ids, IRIs, class labels, superclasses, and descriptions;
+- **entities are not hard-coded**: they are built from the working directory's
+  Markdown files (frontmatter supplies label, IRI, aliases, classes, and
+  description).
 
 The interface returned by `createMockGraphDatabase()` is:
 
 | Method | Purpose |
 |---|---|
 | `getEntity(id)` / `getClass(id)` | Look up one entity or class. |
-| `listEntities()` / `listClasses()` | Sorted lists for pickers. |
+| `listEntities()` / `listClasses()` | Sorted lists for search and metadata. |
 | `entityClasses(id)` | Direct class plus its ancestors. |
 | `classAncestors(id)` | Parent chain. |
 | `search(query, { kinds, limit })` | Ranked entity/class search. |
-| `stats()` | Entity, class, and seed counts. |
+| `stats()` | Entity and class counts. |
 
 To replace it, keep the same method shape or adapt the view; `client.js` only
-uses `getEntity`, `listEntities`, `entityClasses`, `stats`, and `search`.
+uses `getEntity`, `entityClasses`, `stats`, and `search`.
 
 ## Requirements and constraints
 
 - DeepSeek Harness `0.3.0-rc.2` (declared as `^0.3.0-rc.2`).
 - The `dsh-plaza` plugin installed and enabled.
 - The Web GUI.
+- Host filesystem access to the configured working directory (the default is
+  this plugin's `documents/` directory).
 - Browser internet access to load Tiptap v3 from esm.sh
   (`@tiptap/core`, `@tiptap/starter-kit`, `@tiptap/markdown` at `3.35.3`).
 - No runtime build step; the plugin is plain ESM browser chunks plus the Host
@@ -167,10 +190,11 @@ uses `getEntity`, `listEntities`, `entityClasses`, `stats`, and `search`.
 cd test && node --test
 ```
 
-The Node tests cover the mock graph, ranked search, document model,
-Markdown-reference extraction, relationship computation, Tiptap configuration
-and insertion content, the Host transform/provider, and the Client provider
-registration. Browser/Tiptap rendering is not covered by the Node harness; see
+The Node tests cover the file helpers, ontology classes, ranked search,
+document model, Markdown-reference extraction, relationship computation,
+Tiptap configuration and insertion content, the Host transform/provider/file
+API, and the Client provider registration. Browser/Tiptap rendering is not
+covered by the Node harness; see
 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
 
 ## Documentation
@@ -181,14 +205,24 @@ registration. Browser/Tiptap rendering is not covered by the Node harness; see
 - [`docs/requirements/REQ-0.md`](docs/requirements/REQ-0.md) — baseline requirements.
 - [`docs/requirements/REQ-1.md`](docs/requirements/REQ-1.md) — Tiptap editor and document model.
 - [`docs/requirements/REQ-2.md`](docs/requirements/REQ-2.md) — Ctrl+Enter search context menu.
-- [`docs/requirements/REQ-3.md`](docs/requirements/REQ-3.md) — mock graph database.
+- [`docs/requirements/REQ-3.md`](docs/requirements/REQ-3.md) — graph database/classes.
 - [`docs/requirements/REQ-4.md`](docs/requirements/REQ-4.md) — document-reference relationships.
 - [`docs/requirements/REQ-5.md`](docs/requirements/REQ-5.md) — open class/ontology-constraint requirements.
+- [`docs/requirements/REQ-16.md`](docs/requirements/REQ-16.md) — file-backed working-directory documents.
+- [`docs/requirements/REQ-17.md`](docs/requirements/REQ-17.md) — remove the toolbar Search button.
+- [`docs/requirements/REQ-18.md`](docs/requirements/REQ-18.md) — selection-popup formatting toolbar.
+- [`docs/requirements/REQ-19.md`](docs/requirements/REQ-19.md) — initial open-existing-file picker design (superseded by REQ-20).
+- [`docs/requirements/REQ-20.md`](docs/requirements/REQ-20.md) — open-tabs model, tab close, and working-directory file picker.
+- [`docs/requirements/REQ-21.md`](docs/requirements/REQ-21.md) — right panel starts below the document tabs bar.
 
 ## Known limitations
 
-- The graph database is a local mock, not a live triple store or SPARQL
-  endpoint.
+- Ontology **classes** are still built-in in `src/client.graph.js`; entities are
+  file-backed. There is no live SPARQL endpoint.
+- The working directory is enumerated as flat `.md` files (no recursive
+  subdirectories). External file edits are picked up after reloading the Plaza
+  page.
+- Frontmatter values are expected to be JSON literals for unambiguous parsing.
 - There is no class document, class hierarchy editor, or validation of
   ontology-level constraints yet; that is the subject of REQ-5.
 - The Markdown editor supports the StarterKit subset: headings H1–H3,
@@ -196,7 +230,8 @@ registration. Browser/Tiptap rendering is not covered by the Node harness; see
   blockquotes, inline and fenced code, horizontal rules, and links. Tables,
   images, task lists, and raw HTML are not preserved yet; unsupported
   constructs may be normalized when a document is edited.
-- One document per entity (documents are keyed by `entityId`).
+- One file per entity id (the filename without `.md` is the entity/document
+  id).
 - Tiptap is loaded from a CDN at runtime, so the first editor open needs
   network access.
 - The UI text is English; plugin display metadata is English and Simplified

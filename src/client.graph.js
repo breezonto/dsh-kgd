@@ -1,15 +1,13 @@
 /**
  * dsh-kgd — `client.graph.js` (package-local chunk).
  *
- * The mock graph database. It is deliberately small and pure: the rest of the
- * view only talks to the `GraphDatabase` shape returned by
+ * The built-in ontology classes and graph-database factory. Entities are
+ * supplied from the Markdown files in the working directory. The database is
+ * deliberately small and pure: the rest of the view only talks to the
+ * `GraphDatabase` shape returned by
  * `createMockGraphDatabase()` (lookup, class hierarchy, and ranked search), so
  * a real SPARQL/RDF store can replace this chunk later without touching the
  * editor or the document model.
- *
- * The seed documents are also defined here because they refer to this
- * ontology's entities; `client.documents.js` turns them into the initial
- * Plaza record.
  */
 
 window.__ModuleLoader__.load({
@@ -84,219 +82,6 @@ window.__ModuleLoader__.load({
       },
     ]
 
-    const MOCK_ENTITIES = [
-      {
-        id: 'knowledge-graph',
-        iri: `${BASE_IRI}knowledgeGraph`,
-        label: 'Knowledge graph',
-        aliases: ['KG'],
-        classIds: ['concept'],
-        description: 'A graph of entities and relationships described by an ontology.',
-      },
-      {
-        id: 'ontology',
-        iri: `${BASE_IRI}ontology`,
-        label: 'Ontology',
-        aliases: ['vocabulary', 'schema'],
-        classIds: ['concept'],
-        description: 'An explicit specification of classes, properties, and constraints.',
-      },
-      {
-        id: 'entity',
-        iri: `${BASE_IRI}entity`,
-        label: 'Entity',
-        aliases: ['instance', 'resource'],
-        classIds: ['concept'],
-        description: 'A thing described by a document and linked by relationships.',
-      },
-      {
-        id: 'relationship',
-        iri: `${BASE_IRI}relationship`,
-        label: 'Relationship',
-        aliases: ['edge', 'link'],
-        classIds: ['concept'],
-        description: 'A typed connection from one entity to another.',
-      },
-      {
-        id: 'rdf',
-        iri: `${BASE_IRI}resourceDescriptionFramework`,
-        label: 'Resource Description Framework',
-        aliases: ['RDF'],
-        classIds: ['concept'],
-        description: 'A graph data model made of subject-predicate-object triples.',
-      },
-      {
-        id: 'deepseek-harness',
-        iri: `${BASE_IRI}deepseekHarness`,
-        label: 'DeepSeek Harness',
-        aliases: ['DSH'],
-        classIds: ['software'],
-        description: 'The harness that hosts DSH plugins and the Web GUI.',
-      },
-      {
-        id: 'plaza',
-        iri: `${BASE_IRI}plaza`,
-        label: 'Plaza',
-        aliases: ['dsh-plaza'],
-        classIds: ['software'],
-        description: 'The data-view router and persistence layer for DSH plugins.',
-      },
-      {
-        id: 'tiptap',
-        iri: `${BASE_IRI}tiptap`,
-        label: 'Tiptap',
-        aliases: ['Tiptap editor'],
-        classIds: ['software'],
-        description: 'A headless rich-text editor framework built on ProseMirror.',
-      },
-      {
-        id: 'kgd',
-        iri: `${BASE_IRI}ontologyDocuments`,
-        label: 'Ontology Documents',
-        aliases: ['dsh-kgd', 'Ontology Documents view'],
-        classIds: ['software'],
-        description: 'This plugin: a Tiptap Markdown editor backed by a mock graph database.',
-      },
-      {
-        id: 'ada-lovelace',
-        iri: `${BASE_IRI}adaLovelace`,
-        label: 'Ada Lovelace',
-        aliases: ['Augusta Ada King'],
-        classIds: ['person'],
-        description: 'Mathematician who wrote an algorithm for the Analytical Engine.',
-      },
-      {
-        id: 'charles-babbage',
-        iri: `${BASE_IRI}charlesBabbage`,
-        label: 'Charles Babbage',
-        aliases: [],
-        classIds: ['person'],
-        description: 'Engineer who designed the Analytical Engine.',
-      },
-      {
-        id: 'analytical-engine',
-        iri: `${BASE_IRI}analyticalEngine`,
-        label: 'Analytical Engine',
-        aliases: [],
-        classIds: ['artifact'],
-        description: 'A proposed mechanical general-purpose computer.',
-      },
-      {
-        id: 'w3c',
-        iri: `${BASE_IRI}w3c`,
-        label: 'World Wide Web Consortium',
-        aliases: ['W3C'],
-        classIds: ['organization'],
-        description: 'Standards body for the Web, including RDF and OWL.',
-      },
-      {
-        id: 'owl',
-        iri: `${BASE_IRI}webOntologyLanguage`,
-        label: 'Web Ontology Language',
-        aliases: ['OWL'],
-        classIds: ['concept'],
-        description: 'An ontology language for the Semantic Web.',
-      },
-    ]
-
-    /**
-     * Initial documents for the mock graph. Only the `dsh-doc://` links become
-     * relationships; the `dsh-class://` links are class references.
-     */
-    const DOCUMENT_SEEDS = [
-      {
-        entityId: 'knowledge-graph',
-        markdown: `# Knowledge graph
-
-A **knowledge graph** represents information as [Entity](dsh-doc://entity) and [Relationship](dsh-doc://relationship) records. Its shape is described by an [Ontology](dsh-doc://ontology), and its data model follows the [Resource Description Framework](dsh-doc://rdf).
-
-The graph is not a separate database here: each entity's document is a node, and a link to another document is a relationship.
-
-## Working with documents
-
-- Press **Ctrl+Enter** in a document to search for an entity or class.
-- Inserting an entity label links to that entity's document.
-- Inserting a class label records a class reference, not a document relationship.
-`,
-      },
-      {
-        entityId: 'ontology',
-        markdown: `# Ontology
-
-An **ontology** is an explicit description of the classes, properties, and constraints that give a [Knowledge graph](dsh-doc://knowledge-graph) its meaning.
-
-It defines what an [Entity](dsh-doc://entity) can be and how [Relationship](dsh-doc://relationship) edges may connect entities. In this mock ontology, [Person](dsh-class://person) is a subclass of [Agent](dsh-class://agent), and [Software](dsh-class://software) is a subclass of [Artifact](dsh-class://artifact).
-`,
-      },
-      {
-        entityId: 'deepseek-harness',
-        markdown: `# DeepSeek Harness
-
-**DeepSeek Harness** (DSH) is the application that loads plugins and hosts the Web GUI. This documents view is a DSH plugin; it runs inside [Plaza](dsh-doc://plaza) and uses [Tiptap](dsh-doc://tiptap) for editing.
-
-The graph this view exposes is described by the [Ontology](dsh-doc://ontology). The plugin itself is documented in [Ontology Documents](dsh-doc://kgd).
-`,
-      },
-      {
-        entityId: 'plaza',
-        markdown: `# Plaza
-
-**Plaza** is a DSH base plugin that routes data views. Dependent plugins register a tab, a canvas, and an editor; Plaza persists each tab's record across sessions.
-
-This view is registered as a Plaza provider by [Ontology Documents](dsh-doc://kgd). Plaza is hosted by [DeepSeek Harness](dsh-doc://deepseek-harness).
-`,
-      },
-      {
-        entityId: 'tiptap',
-        markdown: `# Tiptap
-
-**Tiptap** is a headless editor framework built on ProseMirror. This plugin uses Tiptap for the document body and round-trips it as Markdown.
-
-The plugin runs in [DeepSeek Harness](dsh-doc://deepseek-harness) and [Plaza](dsh-doc://plaza). Its provider is [Ontology Documents](dsh-doc://kgd).
-`,
-      },
-      {
-        entityId: 'kgd',
-        markdown: `# Ontology Documents
-
-**Ontology Documents** is a DSH plugin that edits Markdown documents describing graph entities.
-
-- Each document is bound to one entity from a mock graph database.
-- The Markdown body is the document's text content.
-- A document link (\`dsh-doc://…\`) to another document creates a relationship between their entities.
-- Press **Ctrl+Enter** to search entities and classes and insert their labels.
-
-Implementation notes live in [DeepSeek Harness](dsh-doc://deepseek-harness), [Plaza](dsh-doc://plaza), and [Tiptap](dsh-doc://tiptap). The model is grounded in the [Knowledge graph](dsh-doc://knowledge-graph) and [Ontology](dsh-doc://ontology).
-`,
-      },
-      {
-        entityId: 'entity',
-        markdown: `# Entity
-
-An **entity** is a node in a [Knowledge graph](dsh-doc://knowledge-graph). In this view every entity can have a document; the document describes the entity and its Markdown body is shown in the editor.
-
-Entities are connected by [Relationship](dsh-doc://relationship) records. The set of allowed entity kinds is defined by the [Ontology](dsh-doc://ontology).
-`,
-      },
-      {
-        entityId: 'relationship',
-        markdown: `# Relationship
-
-A **relationship** is a typed connection between two [Entity](dsh-doc://entity) records. In this prototype a relationship exists when one document links to another document.
-
-The relationship belongs to the [Knowledge graph](dsh-doc://knowledge-graph) and derives its meaning from the [Ontology](dsh-doc://ontology).
-`,
-      },
-      {
-        entityId: 'rdf',
-        markdown: `# Resource Description Framework
-
-**RDF** is a graph data model built from subject-predicate-object triples. It is a natural implementation target for the mock graph database behind this editor and for a [Knowledge graph](dsh-doc://knowledge-graph).
-
-The predicates and constraints of an RDF graph are described by an [Ontology](dsh-doc://ontology).
-`,
-      },
-    ]
 
     function fold(value) {
       return String(value ?? '')
@@ -342,12 +127,12 @@ The predicates and constraints of an RDF graph are described by an [Ontology](ds
 
     /**
      * Build a graph database over the supplied entities and classes. Omitted
-     * arguments use the mock ontology, which keeps the browser and tests on the
-     * same data while still allowing another dataset to be injected.
+     * entities start empty (the working-directory files supply them); omitted
+     * classes use the built-in ontology classes.
      */
     function createMockGraphDatabase(options = {}) {
       const classList = Array.isArray(options.classes) ? options.classes : MOCK_CLASSES
-      const entityList = Array.isArray(options.entities) ? options.entities : MOCK_ENTITIES
+      const entityList = Array.isArray(options.entities) ? options.entities : []
       const classes = new Map()
       const entities = new Map()
       for (const item of classList) {
@@ -490,7 +275,6 @@ The predicates and constraints of an RDF graph are described by an [Ontology](ds
         return {
           entities: entities.size,
           classes: classes.size,
-          documents: DOCUMENT_SEEDS.length,
         }
       }
 
@@ -513,8 +297,6 @@ The predicates and constraints of an RDF graph are described by an [Ontology](ds
     return {
       BASE_IRI,
       MOCK_CLASSES,
-      MOCK_ENTITIES,
-      DOCUMENT_SEEDS,
       createMockGraphDatabase,
       DEFAULT_DB,
     }

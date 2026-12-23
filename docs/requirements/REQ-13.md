@@ -1,5 +1,8 @@
 # REQ-13 — Tabs above the editor, toolbar in the right panel
 
+> The toolbar placement was later changed by [REQ-18](REQ-18.md): it now pops
+> up near selected text instead of living in the right-side panel.
+
 > Control ordering revised by [REQ-14](REQ-14.md): the Document for entity
 > picker and Open or create button now sit to the left of the tabs.
 

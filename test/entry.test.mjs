@@ -1,20 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { Readable } from 'node:stream'
 import { apply, kgdTransform } from '../index.js'
-import { loadChunkRegistration, loadModule } from './harness/load-chunk.mjs'
+import { loadChunkRegistration } from './harness/load-chunk.mjs'
+import { loadDefaultDocuments } from './default-documents.mjs'
 
-const graph = loadModule('client.graph.js')
-const documents = loadModule('client.documents.js')
-const db = graph.createMockGraphDatabase()
-const workspace = documents.seedWorkspace(db, graph.DOCUMENT_SEEDS, {
-  now: '2026-01-01T00:00:00.000Z',
-  workspaceId: 'ws-entry',
-})
+const { workspace } = loadDefaultDocuments()
 
 test('Host transform summarizes documents and document relationships', () => {
   const text = kgdTransform(workspace)
-  assert.match(text, /Ontology documents workspace: 9 documents, 29 document relationships\./)
+  assert.match(text, /Ontology documents workspace: 14 documents, 29 document relationships\./)
   assert.match(text, /- Knowledge graph \(entity knowledge-graph\) -> entity, relationship, ontology, rdf/)
   assert.match(text, /Document bodies:/)
   assert.match(text, /The graph is not a separate database here/)
@@ -37,10 +35,17 @@ test('Host transform recognizes both Markdown links and autolinks', () => {
 test('Host apply registers the kgd Plaza provider', () => {
   let provider = null
   const cleanups = []
+  let route = null
   const ctx = {
     plaza: {
       registerProvider(def) {
         provider = def
+        return () => {}
+      },
+    },
+    webServer: {
+      register(nextRoute) {
+        route = nextRoute
         return () => {}
       },
     },
@@ -52,7 +57,69 @@ test('Host apply registers the kgd Plaza provider', () => {
   assert.equal(provider.id, 'kgd')
   assert.equal(provider.label, 'Ontology Documents')
   assert.equal(typeof provider.transform, 'function')
-  assert.equal(cleanups.length, 1)
+  assert.equal(route.kind, 'prefix')
+  assert.equal(route.path, '/api/kgd')
+  assert.equal(cleanups.length, 2)
+})
+
+test('Host file API lists, writes, and deletes Markdown files', async () => {
+  let route = null
+  const ctx = {
+    plaza: { registerProvider: () => () => {} },
+    webServer: {
+      register(nextRoute) {
+        route = nextRoute
+        return () => {}
+      },
+    },
+    effect(fn) { fn() },
+  }
+  apply(ctx)
+  assert.ok(route !== null)
+
+  const invoke = async (method, url, body) => {
+    const request = body === undefined
+      ? Readable.from([])
+      : Readable.from([Buffer.from(body)])
+    request.method = method
+    request.url = url
+    const response = {
+      status: 0,
+      body: '',
+      writeHead(status) { this.status = status },
+      end(chunk) { this.body += chunk ?? '' },
+      destroy() {},
+    }
+    await route.handler(request, response)
+    return { status: response.status, body: JSON.parse(response.body) }
+  }
+
+  const directory = await mkdtemp(join(tmpdir(), 'kgd-files-'))
+  try {
+    const empty = await invoke('GET', `/api/kgd/directory?path=${encodeURIComponent(directory)}`)
+    assert.equal(empty.status, 200)
+    assert.equal(empty.body.directory, directory)
+    assert.deepEqual(empty.body.files, [])
+
+    const created = await invoke('PUT', '/api/kgd/file', JSON.stringify({
+      directory,
+      name: 'hello',
+      content: '---\nlabel: "Hello"\n---\n# Hello\n',
+    }))
+    assert.equal(created.status, 200)
+    assert.equal(created.body.name, 'hello.md')
+
+    const listed = await invoke('GET', `/api/kgd/directory?path=${encodeURIComponent(directory)}`)
+    assert.deepEqual(listed.body.files.map((file) => file.name), ['hello.md'])
+    assert.match(listed.body.files[0].content, /# Hello/)
+
+    const deleted = await invoke('DELETE', `/api/kgd/file?directory=${encodeURIComponent(directory)}&name=hello.md`)
+    assert.equal(deleted.status, 200)
+    const after = await invoke('GET', `/api/kgd/directory?path=${encodeURIComponent(directory)}`)
+    assert.deepEqual(after.body.files, [])
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
 })
 
 test('Client entry registers the kgd canvas/editor provider into Plaza', () => {

@@ -5,17 +5,20 @@
 ## What this is
 
 **dsh-kgd** (`@local/dsh-kgd`) is a **dependent plugin of `dsh-plaza`**. It
-registers an **Ontology Documents** data view: a Tiptap Markdown editor whose
-documents are bound to entities from a mock graph database, with a
+registers an **Ontology Documents** data view: a file-backed Tiptap Markdown
+editor for a working directory of Markdown files, with a
 Ctrl+Enter entity/class search context menu and document-reference
-relationships. Its document tabs (title-only, create/delete/reorder) sit in a
-row above the editor, with the Document for entity / Open or create controls
-to their left; its formatting toolbar is rendered inside the right-side editor
-panel.
+relationships. Each file is one entity document with frontmatter metadata.
+Its filename-only document tabs and a new-file control sit in a row above the
+editor; the formatting toolbar pops up near selected text, and the Working
+directory field is in the right-side editor panel. The tab row shows the
+currently **open** files; **+** opens an existing file from the working
+directory from the right end of the tab row, and **×** closes a tab without
+deleting the file.
 
 ## Critical DSH constraints (do not re-learn these the hard way)
 
-1. **A dependent plugin registers twice.** Host: `inject: ['plaza']` +
+1. **A dependent plugin registers twice.** Host: `inject: ['plaza', 'webServer']` +
    `ctx.plaza.registerProvider({ id, label, description, transform })`. Client:
    `inject: ['plazaClient']` + `ctx.plazaClient.register({ id, label, canvas,
    editor, openable, hideConfigSave })`. Both ids are `'kgd'`.
@@ -37,63 +40,92 @@ panel.
    across versions and raised `Adding different instances of a keyed plugin
    (plugin$)`. `client.editor.js` receives the classes and stays
    pure/testable. Do not add a runtime bundler or npm React dependency.
-6. **One workspace store is shared by canvas and editor, but only the canvas
-   persists it.** Plaza renders the canvas and the right-side editor as
-   siblings. They connect to the same module-level store keyed by
-   `record.workspaceId`; changes are debounced (350 ms) and flushed on unmount
-   via `store.attachPersist`. The canvas is keyed per tab and owns the
-   persister; the right-side editor panel is **not** keyed across tab switches,
-   so it must pass `persist: false`. Otherwise its `onChange` ref can advance to
-   the next tab while the previous tab's store is still dirty, writing the old
-   workspace into the new tab's record.
+6. **One working-directory store is shared by canvas and editor, but only the
+   canvas persists it.** Plaza renders the canvas and the right-side editor as
+   siblings. They connect to the same module-level store keyed by the working
+   directory; changes are debounced (350 ms) and flushed on unmount via
+   `store.attachPersist`. The canvas attaches the persister (writes/deletes
+   changed Markdown files and updates the Plaza tab record); the right-side
+   editor panel must pass `persist: false`. Otherwise duplicate file writes
+   and stale-tab record writes can occur.
 7. **Reference semantics are protocol-based.** `dsh-doc://<entity-id>` links
    are document references and create relationships; `dsh-class://<class-id>`
    links are class labels and do not. Code fences and inline code are ignored
    when extracting references.
-8. **A document is keyed by its entity id** (`doc.id === doc.entityId`); one
-   document per entity. Selecting an entity without a document auto-creates one
-   without changing the active document; clicking a link or using the entity
-   picker creates and activates it.
-9. **Geometry/path names are not invented.** The provider has no Host routes,
-   no tools, and no custom slots. It only uses Plaza's provider contract.
+8. **A document is one Markdown file**; `doc.id === doc.entityId === filename
+   without .md`. The working directory lists flat `.md` files. There is no
+   hard-coded entity list: entities are derived from file frontmatter.
+   `workspace.documents` mirrors **all** files; `workspace.documentOrder` lists
+   only the open tabs. Closing a tab removes it from `documentOrder`; it never
+   deletes the file. File deletion is the explicit right-panel action.
+9. **The Host owns the working-directory file API.** `index.js` registers a
+   `webServer` prefix route `/api/kgd` for listing a directory and writing or
+   deleting `.md` files. The client uses same-origin `fetch('/api/kgd/...')`;
+   routes stay authenticated (default auth required).
 10. **Class/ontology-level constraints are unresolved.** Do not invent an
     enforcement model; record proposals in `docs/requirements/REQ-5.md`.
-11. **The formatting toolbar is portaled into the right-side editor panel.**
-    `DocumentEditor` owns the Tiptap instance and toolbar, but renders the
-    toolbar through `react-dom` into a host rendered by `DocumentEditorPanel`
-    (the same module-level node-host pattern Plaza uses). Keep the Portal
-    target in the right panel; do not move the toolbar back into the canvas.
+11. **The formatting toolbar is a selection popup in the editor.**
+    `DocumentEditor` owns the Tiptap instance and renders the toolbar as a
+    fixed-position floating bar near a non-empty text selection while the
+    editor is focused. It is not rendered in the right-side editor panel.
+    Keep the toolbar tied to the editor selection and keep toolbar button
+    `mousedown` prevented so acting on it does not lose the selection.
+12. **Entities moved from source to files.** The default working directory is
+    `documents/` (14 `.md` files). Frontmatter is YAML-like with JSON-literal
+    values (`label`, `iri`, `aliases`, `classes`, `description`, timestamps);
+    the Tiptap body excludes frontmatter. Ontology **classes** remain built-in
+    in `src/client.graph.js`; do not re-add a hard-coded entity list there.
+13. **The + at the right end of the tab row opens an existing working-directory
+    `.md` file.** It shows a dialog over `workspace.documents` (all files in
+    the working directory),
+    marks already-open files, and calls `activateDocument` to append a closed
+    file to `documentOrder` and make it active. Keep file context tied to
+    `workingDirectory`; the picker is not a browser-local upload.
+14. **The right panel starts below the document tab bar.** Plaza's canvas
+    provider contract includes `registerPanelInset`; KGD measures its
+    `.dsw-kgd-nav` height with a `ResizeObserver` and reports it so Plaza's
+    `dsw-plaza-editor` panel and rail do not cover the tabs bar. The panel's
+    height is naturally `body height - inset` (top inset, bottom 0). Do not
+    hard-code a tab-bar height.
 
 ## Where things live
 
 | File | Purpose |
 |---|---|
-| `index.js` | Host half: registers the `kgd` Plaza provider + `kgdTransform` corpora summary. |
+| `index.js` | Host half: registers the `kgd` Plaza provider + `kgdTransform` and serves `/api/kgd` file CRUD for the working directory. |
 | `src/client.js` | Browser entry: React canvas/editor, workspace store, Tiptap CDN loader, search palette, registration. |
-| `src/client.graph.js` | Chunk: mock graph database + classes/entities/aliases + ranked search + seed documents. |
-| `src/client.documents.js` | Chunk: document model, Markdown reference extraction, relationship graph, workspace operations. |
+| `src/client.graph.js` | Chunk: built-in ontology classes + graph-database factory + ranked search (entities come from files). |
+| `src/client.documents.js` | Chunk: document model, Markdown-file frontmatter parsing/serialization, reference extraction, relationship graph, workspace operations. |
 | `src/client.editor.js` | Chunk: Tiptap extension configuration and ProseMirror reference-insertion content. |
 | `src/client.js` | Also contains the search context menu, toolbar, metadata/relationship panel. |
 | `test/` | Node test harness + unit/registration tests (no browser, no DSH). |
 | `cordis.patch.yml` | Loader patch that inserts the `kgd` row. |
 | `package.json` | Manifest (`dsh.bundle.patch`, `dsh.client.inject`, exports, engines). |
+| `documents/` | Default working directory: one `.md` file per former mock entity. |
 | `locale/*.json` | Display metadata (`meta.title` / `meta.description`). |
 | `icon.svg` | Panel icon. |
-| `docs/` | Architecture, development guide, requirements (`REQ-0`, `REQ-1`…`REQ-14`). |
+| `docs/` | Architecture, development guide, requirements (`REQ-0`, `REQ-1`…`REQ-21`). |
 
 ## Extension cheatsheet
 
-- **Change the mock entities/classes/seed docs:** edit the constants in
-  `src/client.graph.js`, then update `test/graph.test.mjs` and
-  `test/documents.test.mjs` counts where needed.
+- **Change the default entities:** add/edit/remove Markdown files in
+  `documents/` (frontmatter supplies label, IRI, aliases, classes,
+  description); update test counts in `test/documents.test.mjs` and
+  `test/entry.test.mjs` where needed.
+- **Change ontology classes:** edit `MOCK_CLASSES` in `src/client.graph.js`
+  and update `test/graph.test.mjs`.
 - **Change document persistence:** keep `persist: true` only on the canvas
-  connection (or otherwise capture the tab's `onChange` immutably). The
-  right-side editor panel updates the shared store and relies on the canvas
-  persister. Page hide/visibility flush lives in the canvas.
+  connection. The right-side editor panel updates the shared store and relies
+  on the canvas persister (file diff writes/deletes + Plaza tab record). Tab
+  close uses `closeDocument` (drop from `documentOrder` only); actual file
+  deletion uses `deleteDocument`.
+- **Change the file API:** edit the `/api/kgd` route/helpers in `index.js` and
+  the matching client request helpers in `src/client.js`; keep paths scoped
+  and file names flat. Cover it with the Host file API test.
 - **Swap the graph database:** implement the same methods as
-  `createMockGraphDatabase()` (or adapt `src/client.js`) and inject it from
-  `loadDomain()`. Keep `getEntity`, `listEntities`, `entityClasses`, `stats`,
-  and `search` if possible.
+  `createMockGraphDatabase()` (or adapt `src/client.js`) and build it from
+  workspace files; keep `getEntity`, `entityClasses`, `stats`, and `search` if
+  possible.
 - **Add a document operation:** add a pure function to
   `src/client.documents.js`, test it, then call it from a canvas/editor handler.
 - **Change what a search selection inserts:** edit

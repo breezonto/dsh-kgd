@@ -1,5 +1,10 @@
 # REQ-3 — Mock graph database for entity retrieval
 
+> [REQ-16](REQ-16.md) moved the mock entities/documents out of source into the
+> default `documents/` working directory. `src/client.graph.js` now keeps the
+> ontology classes and the graph-database factory; entities are derived from
+> files.
+
 ## Summary
 
 Provide a local mock graph database with entities, classes, hierarchy, aliases,

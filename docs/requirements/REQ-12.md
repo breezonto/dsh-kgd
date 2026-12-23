@@ -2,6 +2,7 @@
 
 > Layout superseded by [REQ-13](REQ-13.md): document tabs moved back above
 > the editor and the editor toolbar moved into the right-side panel.
+> The toolbar **Search** button was later removed by [REQ-17](REQ-17.md).
 
 ## Summary
 

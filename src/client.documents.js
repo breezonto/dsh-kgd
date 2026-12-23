@@ -107,7 +107,8 @@ window.__ModuleLoader__.load({
       const id = typeof value.id === 'string' && value.id !== '' ? value.id : entityId
       if (id === '') return null
       const now = isoNow(fallbackNow)
-      return {
+      const meta = normalizeDocumentMeta(value.meta)
+      const document = {
         id,
         entityId: entityId !== '' ? entityId : id,
         title: typeof value.title === 'string' && value.title.trim() !== '' ? value.title : id,
@@ -115,6 +116,8 @@ window.__ModuleLoader__.load({
         createdAt: typeof value.createdAt === 'string' && value.createdAt !== '' ? value.createdAt : now,
         updatedAt: typeof value.updatedAt === 'string' && value.updatedAt !== '' ? value.updatedAt : now,
       }
+      if (meta !== null) document.meta = meta
+      return document
     }
 
     function normalizeWorkspace(value, options = {}) {
@@ -157,12 +160,158 @@ window.__ModuleLoader__.load({
         ? value.activeDocumentId
         : (order[0] ?? null)
 
-      return {
+      const workingDirectory = typeof value.workingDirectory === 'string' && value.workingDirectory !== ''
+        ? value.workingDirectory
+        : null
+      const workspace = {
         schemaVersion: WORKSPACE_SCHEMA_VERSION,
         workspaceId,
         documents,
         documentOrder: order,
         activeDocumentId,
+      }
+      if (workingDirectory !== null) workspace.workingDirectory = workingDirectory
+      return workspace
+    }
+
+    function stringList(value) {
+      return Array.isArray(value)
+        ? value.filter((item) => typeof item === 'string' && item !== '')
+        : []
+    }
+
+    function normalizeDocumentMeta(value) {
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) return null
+      const iri = typeof value.iri === 'string' ? value.iri : ''
+      const aliases = stringList(value.aliases)
+      const classIds = Array.isArray(value.classIds)
+        ? stringList(value.classIds)
+        : stringList(value.classes)
+      const description = typeof value.description === 'string' ? value.description : ''
+      if (iri === '' && aliases.length === 0 && classIds.length === 0 && description === '') return null
+      return { iri, aliases, classIds, description }
+    }
+
+    /**
+     * Parse a leading YAML-like frontmatter block. Values are written as JSON
+     * literals by the serializer; plain scalars remain readable as fallback.
+     */
+    function parseFrontmatter(text) {
+      const source = String(text ?? '').replace(/\r\n/g, '\n')
+      if (!source.startsWith('---\n')) return { data: {}, body: source }
+      const lines = source.split('\n')
+      const end = lines.indexOf('---', 1)
+      if (end < 0) return { data: {}, body: source }
+      const data = {}
+      for (const line of lines.slice(1, end)) {
+        const trimmed = line.trim()
+        if (trimmed === '' || trimmed.startsWith('#')) continue
+        const split = line.indexOf(':')
+        if (split <= 0) continue
+        const key = line.slice(0, split).trim()
+        const raw = line.slice(split + 1).trim()
+        if (key === '') continue
+        if (raw === '') {
+          data[key] = ''
+          continue
+        }
+        try {
+          data[key] = JSON.parse(raw)
+        } catch (error) {
+          data[key] = raw
+        }
+      }
+      const bodyLines = lines.slice(end + 1)
+      if (bodyLines.length > 0 && bodyLines[0] === '') bodyLines.shift()
+      return { data, body: bodyLines.join('\n') }
+    }
+
+    /** Normalize a user or file-provided name to a flat Markdown file id. */
+    function normalizeDocumentFileId(value) {
+      const raw = String(value ?? '').trim().replace(/^.*[\\/]/, '').replace(/\.md$/i, '')
+      return raw.replace(/[^A-Za-z0-9 _.-]+/g, '-').replace(/^[- .]+|[- .]+$/g, '')
+    }
+
+    function documentFileName(doc) {
+      return `${normalizeDocumentFileId(doc?.id)}.md`
+    }
+
+    /** Build a document from a Markdown file's name and contents. */
+    function documentFromFile(name, text, options = {}) {
+      const id = normalizeDocumentFileId(name)
+      if (id === '') return null
+      const { data, body } = parseFrontmatter(text)
+      const label = typeof data.label === 'string' && data.label.trim() !== '' ? data.label.trim() : id
+      const meta = normalizeDocumentMeta({
+        iri: data.iri,
+        aliases: data.aliases,
+        classIds: Array.isArray(data.classes) ? data.classes : data.classIds,
+        description: data.description,
+      })
+      const now = isoNow(options.now)
+      const updatedAt = typeof data.updatedAt === 'string' && data.updatedAt !== ''
+        ? data.updatedAt
+        : (typeof options.mtimeMs === 'number' && Number.isFinite(options.mtimeMs)
+          ? new Date(options.mtimeMs).toISOString()
+          : now)
+      const createdAt = typeof data.createdAt === 'string' && data.createdAt !== ''
+        ? data.createdAt
+        : updatedAt
+      const document = {
+        id,
+        entityId: id,
+        title: label,
+        markdown: body,
+        createdAt,
+        updatedAt,
+      }
+      if (meta !== null) document.meta = meta
+      return document
+    }
+
+    /** Serialize a document to its Markdown file content (frontmatter + body). */
+    function documentFileContent(doc) {
+      const meta = normalizeDocumentMeta(doc?.meta)
+      const data = {
+        id: doc?.id ?? '',
+        label: doc?.title ?? '',
+        iri: meta?.iri ?? '',
+        aliases: meta?.aliases ?? [],
+        classes: meta?.classIds ?? [],
+        description: meta?.description ?? '',
+        createdAt: doc?.createdAt ?? '',
+        updatedAt: doc?.updatedAt ?? '',
+      }
+      const lines = ['---']
+      for (const [key, value] of Object.entries(data)) {
+        lines.push(`${key}: ${JSON.stringify(value ?? '')}`)
+      }
+      lines.push('---', '')
+      return lines.join('\n') + (typeof doc?.markdown === 'string' ? doc.markdown : '')
+    }
+
+    /** Add a new Markdown document and make it the active one. */
+    function addDocument(workspace, input, now) {
+      if (workspace === null || typeof workspace !== 'object') return workspace
+      if (input === null || typeof input !== 'object') return workspace
+      const id = normalizeDocumentFileId(input.id)
+      if (id === '' || workspace.documents?.[id] !== undefined) return workspace
+      const meta = normalizeDocumentMeta(input.meta)
+      const stamp = isoNow(now)
+      const document = {
+        id,
+        entityId: id,
+        title: typeof input.title === 'string' && input.title.trim() !== '' ? input.title.trim() : id,
+        markdown: typeof input.markdown === 'string' ? input.markdown : '',
+        createdAt: stamp,
+        updatedAt: stamp,
+      }
+      if (meta !== null) document.meta = meta
+      return {
+        ...workspace,
+        documents: { ...(workspace.documents ?? {}), [id]: document },
+        documentOrder: [...(workspace.documentOrder ?? []), id],
+        activeDocumentId: id,
       }
     }
 
@@ -243,8 +392,29 @@ window.__ModuleLoader__.load({
     function activateDocument(workspace, id) {
       if (workspace === null || typeof workspace !== 'object') return workspace
       if (typeof id !== 'string' || workspace.documents?.[id] === undefined) return workspace
-      if (workspace.activeDocumentId === id) return workspace
-      return { ...workspace, activeDocumentId: id }
+      const order = Array.isArray(workspace.documentOrder) ? workspace.documentOrder : []
+      const open = order.includes(id)
+      if (open && workspace.activeDocumentId === id) return workspace
+      return {
+        ...workspace,
+        documentOrder: open ? order : [...order, id],
+        activeDocumentId: id,
+      }
+    }
+
+    /** Close a document tab while leaving its file in the working directory. */
+    function closeDocument(workspace, id) {
+      if (workspace === null || typeof workspace !== 'object') return workspace
+      if (workspace.documents?.[id] === undefined) return workspace
+      const order = Array.isArray(workspace.documentOrder) ? workspace.documentOrder : []
+      const index = order.indexOf(id)
+      if (index < 0) return workspace
+      const nextOrder = order.filter((docId) => docId !== id)
+      let activeDocumentId = workspace.activeDocumentId
+      if (activeDocumentId === id) {
+        activeDocumentId = nextOrder[Math.min(Math.max(index, 0), nextOrder.length - 1)] ?? null
+      }
+      return { ...workspace, documentOrder: nextOrder, activeDocumentId }
     }
 
     function openOrCreateDocument(workspace, entity, now) {
@@ -324,7 +494,17 @@ window.__ModuleLoader__.load({
      */
     function buildRelationships(workspace) {
       const documents = workspace?.documents ?? {}
-      const order = Array.isArray(workspace?.documentOrder) ? workspace.documentOrder : Object.keys(documents)
+      const order = []
+      const seenOrder = new Set()
+      for (const id of Array.isArray(workspace?.documentOrder) ? workspace.documentOrder : []) {
+        if (documents[id] === undefined || seenOrder.has(id)) continue
+        seenOrder.add(id)
+        order.push(id)
+      }
+      for (const id of Object.keys(documents)) {
+        if (seenOrder.has(id)) continue
+        order.push(id)
+      }
       const outgoing = {}
       const incoming = {}
       const edges = []
@@ -389,10 +569,17 @@ window.__ModuleLoader__.load({
       extractReferences,
       normalizeDocument,
       normalizeWorkspace,
+      parseFrontmatter,
+      normalizeDocumentFileId,
+      documentFileName,
+      documentFromFile,
+      documentFileContent,
+      addDocument,
       createDocumentFromEntity,
       seedWorkspace,
       ensureDocument,
       activateDocument,
+      closeDocument,
       openOrCreateDocument,
       renameDocument,
       setDocumentMarkdown,
