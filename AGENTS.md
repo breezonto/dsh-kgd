@@ -87,6 +87,10 @@ deleting the file.
     `dsw-plaza-editor` panel and rail do not cover the tabs bar. The panel's
     height is naturally `body height - inset` (top inset, bottom 0). Do not
     hard-code a tab-bar height.
+15. **Text scales with Plaza's font-size setting.** Every numeric px
+    `font-size` and `line-height` in KGD CSS uses
+    `calc(<px> * var(--dsw-plaza-font-scale, 1))`. Keep new typography on the
+    same variable so Plaza's Appearance → Font size setting affects KGD.
 
 ## Where things live
 
@@ -104,7 +108,7 @@ deleting the file.
 | `documents/` | Default working directory: one `.md` file per former mock entity. |
 | `locale/*.json` | Display metadata (`meta.title` / `meta.description`). |
 | `icon.svg` | Panel icon. |
-| `docs/` | Architecture, development guide, requirements (`REQ-0`, `REQ-1`…`REQ-21`). |
+| `docs/` | Architecture, development guide, requirements (`REQ-0`, `REQ-1`…`REQ-22`). |
 
 ## Extension cheatsheet
 

@@ -37,6 +37,8 @@ current behavior and the unanswered questions are recorded in
 - **Tiptap v3** loaded from pinned esm.sh ESM URLs, including
   `@tiptap/markdown`, so the editor body is parsed from and serialized back to
   Markdown.
+- **Plaza font-scale aware:** KGD UI text sizes follow Plaza's Appearance →
+  Font size setting.
 - **Built-in ontology classes** (`src/client.graph.js`) with class hierarchy
   and ranked search. Entities are derived from the Markdown files in the
   working directory (their frontmatter supplies label, IRI, aliases, classes,
@@ -214,6 +216,7 @@ covered by the Node harness; see
 - [`docs/requirements/REQ-19.md`](docs/requirements/REQ-19.md) — initial open-existing-file picker design (superseded by REQ-20).
 - [`docs/requirements/REQ-20.md`](docs/requirements/REQ-20.md) — open-tabs model, tab close, and working-directory file picker.
 - [`docs/requirements/REQ-21.md`](docs/requirements/REQ-21.md) — right panel starts below the document tabs bar.
+- [`docs/requirements/REQ-22.md`](docs/requirements/REQ-22.md) — follow Plaza's font-size setting.
 
 ## Known limitations
 
