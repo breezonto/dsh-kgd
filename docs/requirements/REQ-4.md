@@ -26,8 +26,8 @@ entities. Writers should not need a separate relationship editor.
   - **Backlinks** — documents that link to this document.
 - Links to ids with no document are reported as `unresolved`, not as edges.
 - Class links are excluded from edges, unresolved targets, and backlinks.
-- The canvas header and document list show reference/backlink counts; the
-  right panel lists the related documents and opens them on click.
+- The right panel lists the related documents, their reference/backlink
+  counts, and opens them on click.
 - Clicking a `dsh-doc://` link in the editor opens that document. If the target
   entity exists in the graph database but has no document yet, a document is
   created and activated.

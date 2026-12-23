@@ -6,7 +6,7 @@
 - `dsh-plaza` installed and enabled.
 - A running DSH profile with the Web GUI.
 - Browser internet access for Tiptap 3.35.3 (`@tiptap/core`,
-  `@tiptap/starter-kit`, `@tiptap/markdown`) from jsDelivr.
+  `@tiptap/starter-kit`, `@tiptap/markdown`) from esm.sh.
 - No runtime build step.
 
 ## File layout
@@ -67,10 +67,13 @@ No browser render test is included. Verify the live view in the Web GUI.
 
 ## Manual test checklist
 
-1. Open **Plaza → + → Ontology Documents**. The tab appears, the left list
-   shows the seed documents, and **Knowledge graph** opens.
-2. Click another document in the list. Its bound entity metadata, title, and
-   Markdown body change.
+1. Open **Plaza → + → Ontology Documents**. The tab appears, the top document
+   navigation bar shows the seed documents, and **Knowledge graph** opens. The
+   document tabs sit horizontally on the same row as **Document for entity**
+   and **Open or create**.
+2. Click another document tab in the top navigation bar. Its bound entity
+   metadata, title, and Markdown body change (the metadata is in the right
+   panel). Tabs show only the document title.
 3. Press **Ctrl+Enter** in the editor. A search palette appears near the caret;
    type `person` and confirm both the `Person` class and the person entities
    (for example Ada Lovelace) appear.
@@ -80,19 +83,23 @@ No browser render test is included. Verify the live view in the Web GUI.
    entity link opens its document.
 5. Select **Ada Lovelace** when offered. A document for Ada Lovelace is
    created (if absent), a `dsh-doc://` link is inserted, and the new document
-   appears in the left list.
+   appears as a tab in the top navigation bar.
 6. Open the right-side editor panel. It shows the bound entity/IRI/classes,
    References and Backlinks, and the Markdown source. The counts update after
-   inserting links. Collapse it with the fold button in its head and reopen it
-   from the collapsed right-edge **Editor** rail; confirm the Plaza header
-   panel toggle still mirrors the same state.
+   inserting links. Collapse it with the Plaza header editor toggle and reopen
+   it from the collapsed right-edge **Editor** rail; confirm the header toggle
+   mirrors the same state.
 7. Insert a `dsh-class://` class label. It appears as a label but does not add a
    relationship in the panel; the class/ontology note remains visible.
-8. Change the document title. Blur/Enter commits it; the left list and canvas
-   header update. Leave and return to the tab; title and body persist.
+8. Change the document title. Blur/Enter commits it; the top navigation bar and
+   right-side metadata panel update. Leave and return to the tab; title and
+   body persist.
 9. Create a document for `Charles Babbage` with the **Document for entity**
    picker, insert a link to Ada Lovelace, and confirm both directions appear
    in Ada's panel (backlink) and Charles's panel (reference).
+   Drag the Charles tab left/right to reorder the document tabs; reload and
+   confirm the order persists. Click a tab's `×` to delete that document and
+   confirm the active document advances to a neighbor.
 10. Delete a document (two-step confirmation). The active document moves to the
     next one; links to it become unresolved where applicable.
 11. Reload the page and re-enter the tab. The workspace, active document, and
@@ -123,7 +130,7 @@ No browser render test is included. Verify the live view in the Web GUI.
 
 - Chunks are single `window.__ModuleLoader__.load({ id, chunk, factory })`
   scripts. Pure chunks never call `require` or dynamic `import()`.
-- Only `src/client.js` loads Tiptap (pinned jsDelivr URLs). The editor chunk
+- Only `src/client.js` loads Tiptap (pinned esm.sh URLs). The editor chunk
   receives the classes.
 - Register resources through `ctx.effect(...)` and return disposers.
 - Use `React.createElement` (no JSX) and theme tokens in the UI.
@@ -141,7 +148,7 @@ No browser render test is included. Verify the live view in the Web GUI.
 - The view is registered through `plazaClient`, not a slot; verify by opening
   Plaza and looking for **Ontology Documents** in the `+` menu.
 - CDN probes (should return `200` with a JavaScript content type):
-  - `https://cdn.jsdelivr.net/npm/@tiptap/core@3.35.3/+esm`
-  - `https://cdn.jsdelivr.net/npm/@tiptap/starter-kit@3.35.3/+esm`
-  - `https://cdn.jsdelivr.net/npm/@tiptap/markdown@3.35.3/+esm`
+  - `https://esm.sh/@tiptap/core@3.35.3`
+  - `https://esm.sh/@tiptap/starter-kit@3.35.3`
+  - `https://esm.sh/@tiptap/markdown@3.35.3`
 - The mock graph and seeds live in code; there is no external source to probe.

@@ -8,7 +8,9 @@
 registers an **Ontology Documents** data view: a Tiptap Markdown editor whose
 documents are bound to entities from a mock graph database, with a
 Ctrl+Enter entity/class search context menu and document-reference
-relationships.
+relationships. Its document navigation (title-only document tabs with
+create/delete/reorder behavior + New document entity picker) sits at the top
+of the view area, above the active document.
 
 ## Critical DSH constraints (do not re-learn these the hard way)
 
@@ -29,7 +31,10 @@ relationships.
    editing a `client.*.js` chunk, touch `src/client.js` (e.g. a comment) and
    recompose, otherwise the old cached chunk may be served.
 5. **Tiptap is loaded only from `src/client.js`** with dynamic `import()` of
-   pinned jsDelivr ESM URLs. `client.editor.js` receives the classes and stays
+   pinned esm.sh ESM URLs. esm.sh canonicalizes the Tiptap/ProseMirror package
+   graph to one module per version; jsDelivr `+esm` split `prosemirror-state`
+   across versions and raised `Adding different instances of a keyed plugin
+   (plugin$)`. `client.editor.js` receives the classes and stays
    pure/testable. Do not add a runtime bundler or npm React dependency.
 6. **One workspace store is shared by canvas and editor, but only the canvas
    persists it.** Plaza renders the canvas and the right-side editor as
@@ -68,7 +73,7 @@ relationships.
 | `package.json` | Manifest (`dsh.bundle.patch`, `dsh.client.inject`, exports, engines). |
 | `locale/*.json` | Display metadata (`meta.title` / `meta.description`). |
 | `icon.svg` | Panel icon. |
-| `docs/` | Architecture, development guide, requirements (`REQ-0`, `REQ-1`…`REQ-5`). |
+| `docs/` | Architecture, development guide, requirements (`REQ-0`, `REQ-1`…`REQ-11`). |
 
 ## Extension cheatsheet
 

@@ -19,15 +19,18 @@ current behavior and the unanswered questions are recorded in
 ## What it adds
 
 - An **Ontology Documents** tab in Plaza with:
-  - a **document list** (title, bound entity, reference/backlink counts);
+  - a **top document navigation bar** with a single horizontal row of document
+    tabs (title only, like Plaza's tabs: drag to reorder, `×` to delete) and
+    the **Document for entity** picker with **Open or create**;
   - a **Tiptap Markdown editor** with formatting toolbar;
   - a **search context menu** opened with **Ctrl+Enter** (or Meta+Enter on
-    macOS) near the caret, plus a **Search** toolbar button for mouse users;
+    macOS) near the caret, plus a **Search** toolbar button for mouse users.
+    It uses DSH's theme tokens (menu surface, elevation, hover/label/border
+    tokens), so it follows the active light or dark theme;
   - a right-side editor panel with the document metadata, entity IRI and
     classes, references, backlinks, Markdown source, workspace stats, and
     document deletion;
-  - a **New document** entity picker.
-- **Tiptap v3** loaded from pinned jsDelivr ESM URLs, including
+- **Tiptap v3** loaded from pinned esm.sh ESM URLs, including
   `@tiptap/markdown`, so the editor body is parsed from and serialized back to
   Markdown.
 - A **mock graph database** (`src/client.graph.js`) with entities, classes,
@@ -51,10 +54,12 @@ current behavior and the unanswered questions are recorded in
 
 1. Install **dsh-plaza** and enable it.
 2. Install this bundle (`@local/dsh-kgd`) from this directory.
-3. Open a chat session, reveal Plaza, and choose **+ → Ontology Documents**.
-4. A new tab starts with the mock graph's seed documents. Choose a document in
-   the left list or create one for another entity with the **Document for
-   entity** picker.
+3. Open Plaza and choose **+ → Ontology Documents**.
+4. A new tab starts with the mock graph's seed documents. Choose a document tab
+   in the top navigation bar (the tabs sit on the same row as the **Document
+   for entity** picker and **Open or create**) or create one for another
+   entity with that picker. Drag a tab to reorder it; click its `×` to delete
+   that document.
 5. In the editor, press **Ctrl+Enter** to search entities and classes. Use
    **↑/↓**, **Enter**, and **Esc**; filter with **All / Entities / Classes**.
    Selecting an entity inserts its label as a link to that entity's document.
@@ -141,7 +146,7 @@ uses `getEntity`, `listEntities`, `entityClasses`, `stats`, and `search`.
 - DeepSeek Harness `0.3.0-rc.2` (declared as `^0.3.0-rc.2`).
 - The `dsh-plaza` plugin installed and enabled.
 - The Web GUI.
-- Browser internet access to load Tiptap v3 from jsDelivr
+- Browser internet access to load Tiptap v3 from esm.sh
   (`@tiptap/core`, `@tiptap/starter-kit`, `@tiptap/markdown` at `3.35.3`).
 - No runtime build step; the plugin is plain ESM browser chunks plus the Host
   entry.

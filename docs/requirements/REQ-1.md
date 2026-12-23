@@ -22,9 +22,11 @@ content in the Markdown body.
   - `title` defaults to the entity label and can be renamed.
   - `markdown` is the body.
 - A new tab is seeded with Markdown documents for the core mock entities. A new
-  document can be created for any mock entity through the sidebar picker.
-- The canvas shows the document list, active title, bound entity/IRI, and a
-  formatting toolbar plus the Tiptap body.
+  document can be created for any mock entity through the top navigation bar's
+  entity picker.
+- The canvas shows a top document navigation bar with document tabs, then
+  the formatting toolbar and the Tiptap body. (The active document's title,
+  entity, and IRI are shown in the right panel.)
 - The right panel shows the title field, entity label, IRI, classes, document
   id, updated timestamp, Markdown source, and workspace/graph stats.
 - Tiptap parses the Markdown body on document open and serializes it with
@@ -35,7 +37,7 @@ content in the Markdown body.
 
 ## Design notes / constraints
 
-- Tiptap modules are loaded in `src/client.js` from pinned jsDelivr ESM URLs
+- Tiptap modules are loaded in `src/client.js` from pinned esm.sh ESM URLs
   (`@tiptap/core`, `@tiptap/starter-kit`, `@tiptap/markdown`, all `3.35.3`).
 - `src/client.editor.js` configures StarterKit's Link extension and returns the
   extension list; it is pure and covered by Node tests.

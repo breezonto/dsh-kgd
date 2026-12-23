@@ -303,6 +303,20 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function reorderDocument(workspace, sourceId, targetId, after) {
+      if (workspace === null || typeof workspace !== 'object') return workspace
+      if (typeof sourceId !== 'string' || typeof targetId !== 'string' || sourceId === targetId) return workspace
+      const baseOrder = Array.isArray(workspace.documentOrder)
+        ? workspace.documentOrder
+        : Object.keys(workspace.documents ?? {})
+      if (!baseOrder.includes(sourceId) || !baseOrder.includes(targetId)) return workspace
+      const order = [...baseOrder]
+      order.splice(order.indexOf(sourceId), 1)
+      order.splice(order.indexOf(targetId) + (after ? 1 : 0), 0, sourceId)
+      if (order.every((id, index) => id === baseOrder[index])) return workspace
+      return { ...workspace, documentOrder: order }
+    }
+
     /**
      * Compute the document relationship graph. Edges come only from
      * `dsh-doc://` references to documents that exist in the workspace.
@@ -383,6 +397,7 @@ window.__ModuleLoader__.load({
       renameDocument,
       setDocumentMarkdown,
       deleteDocument,
+      reorderDocument,
       buildRelationships,
       listDocuments,
     }

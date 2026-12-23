@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-kgd",
-  "version": "0.1.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "Tiptap Markdown document editor backed by Knowledge Graph entities and ontology classes, with Ctrl+Enter entity/class search and document-reference relationships.",

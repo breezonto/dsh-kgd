@@ -11,7 +11,7 @@
  *   client.editor.js     Tiptap extension config + reference insertion content
  *
  * This entry owns the React views, the per-workspace store, and the only
- * dynamic `import()` call in the bundle: Tiptap v3 from pinned jsDelivr URLs.
+ * dynamic `import()` call in the bundle: Tiptap v3 from pinned esm.sh URLs.
  * The Markdown body round-trips through @tiptap/markdown; `dsh-doc://` links
  * are the document-reference syntax that produces relationships.
  */
@@ -27,9 +27,13 @@ window.__ModuleLoader__.load({
     // CDN dependencies (browser-only; pinned)
     // ---------------------------------------------------------------------
     const TIPTAP_VERSION = '3.35.3'
-    const TIPTAP_CORE_URL = `https://cdn.jsdelivr.net/npm/@tiptap/core@${TIPTAP_VERSION}/+esm`
-    const TIPTAP_STARTER_KIT_URL = `https://cdn.jsdelivr.net/npm/@tiptap/starter-kit@${TIPTAP_VERSION}/+esm`
-    const TIPTAP_MARKDOWN_URL = `https://cdn.jsdelivr.net/npm/@tiptap/markdown@${TIPTAP_VERSION}/+esm`
+    // esm.sh canonicalizes each semver dependency to one module URL, so
+    // StarterKit, Core, and Markdown all share the same prosemirror-state
+    // instance (a split instance raises "Adding different instances of a
+    // keyed plugin (plugin$)").
+    const TIPTAP_CORE_URL = `https://esm.sh/@tiptap/core@${TIPTAP_VERSION}`
+    const TIPTAP_STARTER_KIT_URL = `https://esm.sh/@tiptap/starter-kit@${TIPTAP_VERSION}`
+    const TIPTAP_MARKDOWN_URL = `https://esm.sh/@tiptap/markdown@${TIPTAP_VERSION}`
 
     let tiptapPromise = null
     function loadTiptap() {
@@ -361,10 +365,6 @@ window.__ModuleLoader__.load({
       codeBlock: 'Code block',
       undo: 'Undo',
       redo: 'Redo',
-      docHint: (out, back) => `${out} references · ${back} backlinks · Ctrl+Enter searches entities and classes`,
-      entitySubtitle: (label) => `Describes ${label}`,
-      countsLabel: (refs, back) => `${refs} reference${refs === 1 ? '' : 's'}, ${back} backlink${back === 1 ? '' : 's'}`,
-      autosave: 'Autosave',
       missingLinkNotice: (id) => `No document or graph entity found for "${id}".`,
       noActiveDocument: 'No document selected.',
     }
@@ -373,31 +373,55 @@ window.__ModuleLoader__.load({
     // Styles
     // ---------------------------------------------------------------------
     const styles = h('style', null, `
-      .dsw-kgd { position: absolute; inset: 0; display: flex; min-width: 0; overflow: hidden;
+      .dsw-kgd { position: absolute; inset: 0; display: flex; flex-direction: column;
+        min-width: 0; overflow: hidden;
         background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary);
         font-family: var(--dsw-font, inherit); }
-      .dsw-kgd-sidebar { flex: none; width: 250px; max-width: 34%; display: flex; flex-direction: column;
-        min-height: 0; border-right: 1px solid var(--dsw-alias-border-l1);
+      .dsw-kgd-nav { flex: none; display: flex; flex-direction: row; align-items: center;
+        gap: 10px; flex-wrap: wrap; min-width: 0; padding: 8px 14px;
+        border-bottom: 1px solid var(--dsw-alias-border-l1);
         background: var(--dsw-alias-bg-layer-1); }
-      .dsw-kgd-sidebar-head { padding: 12px 12px 8px; }
-      .dsw-kgd-sidebar-title { font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
+      .dsw-kgd-nav-summary { flex: none; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+      .dsw-kgd-nav-title { font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
         text-transform: uppercase; color: var(--dsw-alias-label-secondary); }
-      .dsw-kgd-sidebar-count { margin-top: 4px; font-size: 11px; line-height: 16px;
-        color: var(--dsw-alias-label-secondary); }
-      .dsw-kgd-doclist { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 6px; }
-      .dsw-kgd-docrow { appearance: none; -webkit-appearance: none; display: block; width: 100%;
-        box-sizing: border-box; border: 1px solid transparent; border-radius: 7px; background: transparent;
-        color: var(--dsw-alias-label-primary); text-align: left; padding: 7px 8px; cursor: pointer; }
-      .dsw-kgd-docrow:hover { background: var(--dsw-alias-bg-layer-2); }
-      .dsw-kgd-docrow-active { background: var(--dsw-alias-bg-layer-2);
+      .dsw-kgd-nav-count { font-size: 11px; line-height: 16px;
+        color: var(--dsw-alias-label-secondary); white-space: nowrap; }
+      .dsw-kgd-nav-new { flex: none; display: flex; align-items: center; gap: 6px;
+        flex-wrap: wrap; min-width: 0; margin-left: auto; }
+      .dsw-kgd-nav-new .dsw-kgd-label { margin: 0; white-space: nowrap; }
+      .dsw-kgd-nav-new .dsw-kgd-select { width: auto; min-width: 150px; max-width: 220px; }
+      .dsw-kgd-nav-new .dsw-kgd-button { width: auto; white-space: nowrap; }
+      .dsw-kgd-doclist { flex: 1 1 220px; display: flex; align-items: center; gap: 2px;
+        min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 0; }
+      .dsw-kgd-doc-tab { display: inline-flex; align-items: center; gap: 2px; flex: none;
+        box-sizing: border-box; border: 1px solid transparent; border-radius: 6px;
+        padding: 0 4px 0 2px; user-select: none; }
+      .dsw-kgd-doc-tab:hover { background: var(--dsw-alias-bg-layer-2); }
+      .dsw-kgd-doc-tab-active { background: var(--dsw-alias-bg-layer-2);
         border-color: var(--dsw-alias-border-l1); }
-      .dsw-kgd-docrow-title { font-size: 12.5px; line-height: 18px; font-weight: 600;
-        overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .dsw-kgd-docrow-meta { display: flex; align-items: center; gap: 6px; margin-top: 1px;
-        font-size: 10.5px; line-height: 15px; color: var(--dsw-alias-label-secondary); }
-      .dsw-kgd-docrow-entity { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .dsw-kgd-docrow-count { flex: none; margin-left: auto; opacity: 0.85; }
-      .dsw-kgd-sidebar-foot { border-top: 1px solid var(--dsw-alias-border-l1); padding: 10px 12px; }
+      .dsw-kgd-doc-tab-dragging { opacity: 0.45; }
+      .dsw-kgd-doc-tab-drop-before, .dsw-kgd-doc-tab-drop-after { position: relative; }
+      .dsw-kgd-doc-tab-drop-before::before, .dsw-kgd-doc-tab-drop-after::after {
+        content: ''; position: absolute; top: 2px; bottom: 2px; width: 2px; border-radius: 1px;
+        background: var(--dsw-alias-brand-primary); pointer-events: none; }
+      .dsw-kgd-doc-tab-drop-before::before { left: 0; }
+      .dsw-kgd-doc-tab-drop-after::after { right: 0; }
+      .dsw-kgd-doc-tab-label { appearance: none; -webkit-appearance: none; border: 0;
+        background: transparent; color: var(--dsw-alias-label-secondary);
+        font-size: 13px; line-height: 22px; padding: 2px 4px 2px 8px; cursor: grab;
+        white-space: nowrap; border-radius: 6px; max-width: 220px; overflow: hidden;
+        text-overflow: ellipsis; }
+      .dsw-kgd-doc-tab-label:active,
+      .dsw-kgd-doc-tab-dragging .dsw-kgd-doc-tab-label { cursor: grabbing; }
+      .dsw-kgd-doc-tab-label:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary);
+        outline-offset: 1px; }
+      .dsw-kgd-doc-tab-active .dsw-kgd-doc-tab-label { color: var(--dsw-alias-label-primary); }
+      .dsw-kgd-doc-tab-close { appearance: none; -webkit-appearance: none; border: 0;
+        background: transparent; color: var(--dsw-alias-label-secondary);
+        width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
+        border-radius: 4px; cursor: pointer; font-size: 15px; line-height: 1; padding: 0; flex: none; }
+      .dsw-kgd-doc-tab-close:hover { background: var(--dsw-alias-bg-layer-3, rgba(0,0,0,0.08)); }
+      .dsw-kgd-doc-tab-active .dsw-kgd-doc-tab-close { color: var(--dsw-alias-label-primary); }
       .dsw-kgd-field { margin-bottom: 10px; }
       .dsw-kgd-label { display: block; margin-bottom: 4px; font-size: 11px; font-weight: 600;
         color: var(--dsw-alias-label-secondary); }
@@ -414,19 +438,6 @@ window.__ModuleLoader__.load({
       .dsw-kgd-button:hover { background: var(--dsw-alias-bg-layer-1); }
       .dsw-kgd-button:disabled { opacity: 0.5; cursor: default; }
       .dsw-kgd-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-      .dsw-kgd-main-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between;
-        gap: 14px; padding: 12px 20px 9px; border-bottom: 1px solid var(--dsw-alias-border-l1); }
-      .dsw-kgd-doc-heading { min-width: 0; }
-      .dsw-kgd-doc-title { font-size: 16px; line-height: 22px; font-weight: 600;
-        overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .dsw-kgd-doc-subtitle { margin-top: 2px; font-size: 11.5px; line-height: 16px;
-        color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .dsw-kgd-doc-hint { margin-top: 2px; font-size: 10.5px; line-height: 15px;
-        color: var(--dsw-alias-label-secondary); }
-      .dsw-kgd-badges { flex: none; display: flex; align-items: center; gap: 6px; margin-top: 2px; }
-      .dsw-kgd-doc-badge { flex: none; margin-top: 2px; padding: 0 7px; border-radius: 9px;
-        border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2);
-        color: var(--dsw-alias-label-secondary); font-size: 10.5px; line-height: 18px; }
       .dsw-kgd-toolbar { flex: none; display: flex; align-items: center; gap: 3px; flex-wrap: wrap;
         padding: 5px 20px; border-bottom: 1px solid var(--dsw-alias-border-l1);
         background: var(--dsw-alias-bg-layer-1); }
@@ -476,43 +487,65 @@ window.__ModuleLoader__.load({
         color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1.6; }
       .dsw-kgd-state-error { color: var(--dsw-alias-state-error-primary); }
       .dsw-kgd-state-title { color: var(--dsw-alias-label-primary); font-weight: 600; }
-      .dsw-kgd-palette { position: fixed; z-index: 1000; width: min(390px, calc(100vw - 16px));
-        max-height: min(390px, calc(100vh - 16px)); display: flex; flex-direction: column;
-        overflow: hidden; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px;
-        background: var(--dsw-alias-bg-overlay); color: var(--dsw-alias-label-primary);
-        box-shadow: 0 10px 32px rgba(0, 0, 0, 0.28); font-size: 12.5px; }
-      .dsw-kgd-palette-input { width: 100%; box-sizing: border-box; border: 0;
-        border-bottom: 1px solid var(--dsw-alias-border-l1); background: transparent;
-        color: var(--dsw-alias-label-primary); padding: 9px 11px; font-size: 13px;
-        font-family: inherit; outline: none; }
-      .dsw-kgd-palette-input::placeholder { color: var(--dsw-alias-label-secondary); }
-      .dsw-kgd-palette-tabs { display: flex; gap: 4px; padding: 6px 8px;
-        border-bottom: 1px solid var(--dsw-alias-border-l1); }
-      .dsw-kgd-palette-tab { appearance: none; -webkit-appearance: none; border: 1px solid transparent;
-        border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary);
-        font-size: 11px; line-height: 18px; padding: 0 7px; cursor: pointer; }
+      .dsw-kgd-palette { position: fixed; z-index: 1100; width: min(420px, calc(100vw - 16px));
+        max-height: min(440px, calc(100vh - 16px)); display: flex; flex-direction: column;
+        overflow: hidden; border: 0; border-radius: var(--dsw-radius-lg, 12px);
+        --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
+        --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+        --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+        background: var(--dsw-menu-surface-fill, var(--dsw-alias-bg-overlay));
+        backdrop-filter: var(--dsw-menu-backdrop-filter, none);
+        color: var(--dsw-alias-label-primary);
+        box-shadow: var(--dsw-elevation-prominent, 0 10px 32px rgba(0, 0, 0, 0.28));
+        font-family: inherit; font-size: 13px; line-height: 20px; }
+      .dsw-kgd-palette-search { flex: none; display: flex; align-items: center; gap: 6px;
+        padding: 7px 10px 7px 12px; border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+        color: var(--dsw-alias-label-tertiary); }
+      .dsw-kgd-palette-search-icon { flex: none; display: inline-flex; width: 14px; height: 14px;
+        align-items: center; justify-content: center; color: var(--dsw-alias-label-tertiary); }
+      .dsw-kgd-palette-input { flex: 1; min-width: 0; width: auto; box-sizing: border-box;
+        border: 0; background: transparent; color: var(--dsw-alias-label-primary);
+        padding: 0; font: inherit; font-size: 13px; line-height: 20px; outline: none; }
+      .dsw-kgd-palette-input::placeholder { color: var(--dsw-alias-label-tertiary); }
+      .dsw-kgd-palette-tabs { flex: none; display: flex; gap: 2px; margin: 8px 8px 0;
+        padding: 4px; border-radius: var(--dsw-radius-md, 8px);
+        background: var(--dsw-alias-interactive-bg-hover); }
+      .dsw-kgd-palette-tab { appearance: none; -webkit-appearance: none; flex: 1; min-width: 0;
+        height: 26px; border: 0; border-radius: var(--dsw-radius-sm, 6px); background: transparent;
+        color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; line-height: 18px;
+        font-weight: 500; cursor: pointer; white-space: nowrap;
+        transition: color 120ms ease, background-color 120ms ease, box-shadow 120ms ease; }
       .dsw-kgd-palette-tab:hover { color: var(--dsw-alias-label-primary); }
       .dsw-kgd-palette-tab-active { color: var(--dsw-alias-label-primary);
-        border-color: var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2); }
-      .dsw-kgd-palette-list { min-height: 0; overflow-y: auto; padding: 4px; }
-      .dsw-kgd-palette-section { padding: 6px 8px 3px; font-size: 10px; font-weight: 600;
-        letter-spacing: 0.06em; text-transform: uppercase; color: var(--dsw-alias-label-secondary); }
+        background: var(--dsw-alias-bg-layer-1); box-shadow: var(--dsw-elevation-soft); }
+      .dsw-kgd-palette-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary);
+        outline-offset: -2px; }
+      .dsw-kgd-palette-list { min-height: 0; overflow-y: auto; padding: 6px; margin-top: 4px; }
+      .dsw-kgd-palette-section { padding: 6px 6px 3px; font-size: 10px; font-weight: 600;
+        letter-spacing: 0.06em; text-transform: uppercase; color: var(--dsw-alias-label-tertiary); }
       .dsw-kgd-palette-row { appearance: none; -webkit-appearance: none; display: flex; align-items: flex-start;
-        gap: 8px; width: 100%; box-sizing: border-box; border: 0; border-radius: 6px;
-        background: transparent; color: var(--dsw-alias-label-primary); text-align: left;
-        padding: 6px 8px; cursor: pointer; }
+        gap: 8px; width: 100%; box-sizing: border-box; border: 0;
+        border-radius: var(--dsw-radius-md, 8px); background: transparent;
+        color: var(--dsw-alias-label-primary); text-align: left; padding: 7px 8px; cursor: pointer; }
       .dsw-kgd-palette-row:hover, .dsw-kgd-palette-row-active {
-        background: var(--dsw-alias-bg-layer-2); }
-      .dsw-kgd-palette-kind { flex: none; margin-top: 1px; padding: 0 6px; border-radius: 8px;
-        border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2);
-        color: var(--dsw-alias-label-secondary); font-size: 10px; line-height: 16px; }
-      .dsw-kgd-palette-body { min-width: 0; }
-      .dsw-kgd-palette-label { font-weight: 600; line-height: 17px; overflow-wrap: anywhere; }
+        background: var(--dsw-alias-interactive-bg-hover); }
+      .dsw-kgd-palette-row:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary);
+        outline-offset: -2px; }
+      .dsw-kgd-palette-kind { flex: none; margin-top: 1px; padding: 0 6px; border-radius: 999px;
+        border: 0.5px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2);
+        color: var(--dsw-alias-label-tertiary); font-size: 10px; line-height: 16px; }
+      .dsw-kgd-palette-body { min-width: 0; display: flex; flex-direction: column; }
+      .dsw-kgd-palette-label { font-weight: 500; line-height: 20px; overflow-wrap: anywhere; }
       .dsw-kgd-palette-meta { margin-top: 1px; font-size: 11px; line-height: 15px;
-        color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
-      .dsw-kgd-palette-empty { padding: 16px 12px; color: var(--dsw-alias-label-secondary); }
-      .dsw-kgd-palette-foot { flex: none; border-top: 1px solid var(--dsw-alias-border-l1);
-        padding: 6px 10px; color: var(--dsw-alias-label-secondary); font-size: 10.5px; line-height: 15px; }
+        color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }
+      .dsw-kgd-palette-empty { padding: 16px 12px; color: var(--dsw-alias-label-tertiary);
+        text-align: center; }
+      .dsw-kgd-palette-foot { flex: none; border-top: 0.5px solid var(--dsw-alias-border-l2);
+        padding: 6px 10px; color: var(--dsw-alias-label-tertiary); font-size: 10.5px;
+        line-height: 15px; }
+      @media (prefers-reduced-motion: reduce) {
+        .dsw-kgd-palette-tab { transition: none; }
+      }
       .dsw-kgd-panel { padding: 2px 0 20px; font-size: 12.5px; line-height: 1.55;
         color: var(--dsw-alias-label-primary); }
       .dsw-kgd-panel-section { margin-bottom: 16px; }
@@ -906,26 +939,41 @@ window.__ModuleLoader__.load({
           role: 'dialog',
           'aria-label': en.searchAria,
           'aria-modal': 'false',
+          'data-menu-material': 'translucent',
           style: { left: `${palette.left}px`, top: `${palette.top}px` },
         },
-          h('input', {
-            ref: searchInputRef,
-            className: 'dsw-kgd-palette-input',
-            type: 'text',
-            value: palette.query,
-            placeholder: en.searchPlaceholder,
-            'aria-label': en.searchAria,
-            role: 'combobox',
-            'aria-expanded': 'true',
-            'aria-controls': 'dsw-kgd-search-results',
-            autoComplete: 'off',
-            spellCheck: false,
-            onKeyDown: handlePaletteKeyDown,
-            onChange: (event) => {
-              const query = event.target.value
-              setPalette((prev) => prev === null ? prev : { ...prev, query, activeIndex: 0 })
-            },
-          }),
+          h('div', { className: 'dsw-kgd-palette-search' },
+            h('span', { className: 'dsw-kgd-palette-search-icon', 'aria-hidden': 'true' },
+              h('svg', {
+                viewBox: '0 0 18 18', width: 14, height: 14,
+                style: { display: 'block' },
+              },
+                h('circle', {
+                  cx: 7.5, cy: 7.5, r: 4.5,
+                  fill: 'none', stroke: 'currentColor', strokeWidth: 1.4,
+                }),
+                h('line', {
+                  x1: 10.8, y1: 10.8, x2: 15, y2: 15,
+                  stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round',
+                }))),
+            h('input', {
+              ref: searchInputRef,
+              className: 'dsw-kgd-palette-input',
+              type: 'text',
+              value: palette.query,
+              placeholder: en.searchPlaceholder,
+              'aria-label': en.searchAria,
+              role: 'combobox',
+              'aria-expanded': 'true',
+              'aria-controls': 'dsw-kgd-search-results',
+              autoComplete: 'off',
+              spellCheck: false,
+              onKeyDown: handlePaletteKeyDown,
+              onChange: (event) => {
+                const query = event.target.value
+                setPalette((prev) => prev === null ? prev : { ...prev, query, activeIndex: 0 })
+              },
+            })),
           h('div', { className: 'dsw-kgd-palette-tabs', role: 'tablist', 'aria-label': 'Search scope' },
             [['all', en.searchAll], ['entity', en.searchEntities], ['class', en.searchClasses]].map(([value, label]) =>
               h('button', {
@@ -981,6 +1029,8 @@ window.__ModuleLoader__.load({
       })
       const [createEntityId, setCreateEntityId] = useState('')
       const [notice, setNotice] = useState(null)
+      const [dragDocId, setDragDocId] = useState(null)
+      const [dropHint, setDropHint] = useState(null)
 
       const relationships = useMemo(() => {
         if (domain === null || workspace === null) {
@@ -1039,6 +1089,53 @@ window.__ModuleLoader__.load({
         store.update((current) => domain.documents.activateDocument(current, id))
         store.flush()
       }
+      const deleteDocumentById = (id) => {
+        store.update((current) => domain.documents.deleteDocument(current, id))
+        store.flush()
+        setDragDocId(null)
+        setDropHint(null)
+      }
+      const reorderDocument = (sourceId, targetId, after) => {
+        store.update((current) => domain.documents.reorderDocument(current, sourceId, targetId, after))
+        store.flush()
+      }
+      const startDocDrag = (event, docId) => {
+        if (event.dataTransfer !== null && event.dataTransfer !== undefined) {
+          event.dataTransfer.effectAllowed = 'move'
+          event.dataTransfer.setData('text/plain', docId)
+        }
+        setDragDocId(docId)
+        setDropHint(null)
+      }
+      const endDocDrag = () => {
+        setDragDocId(null)
+        setDropHint(null)
+      }
+      const dragOverDoc = (event, docId) => {
+        if (dragDocId === null || dragDocId === docId) return
+        event.preventDefault()
+        if (event.dataTransfer !== null && event.dataTransfer !== undefined) event.dataTransfer.dropEffect = 'move'
+        const rect = event.currentTarget.getBoundingClientRect()
+        const after = event.clientX > rect.left + rect.width / 2
+        setDropHint((previous) => (previous !== null && previous.docId === docId && previous.after === after
+          ? previous
+          : { docId, after }))
+      }
+      const dragLeaveDoc = (event, docId) => {
+        if (event.currentTarget.contains(event.relatedTarget)) return
+        setDropHint((previous) => (previous !== null && previous.docId === docId ? null : previous))
+      }
+      const dropDoc = (event, docId) => {
+        event.preventDefault()
+        const sourceId = event.dataTransfer !== null && event.dataTransfer !== undefined
+          ? event.dataTransfer.getData('text/plain')
+          : ''
+        if (sourceId !== '' && sourceId !== docId) {
+          const rect = event.currentTarget.getBoundingClientRect()
+          reorderDocument(sourceId, docId, event.clientX > rect.left + rect.width / 2)
+        }
+        endDocDrag()
+      }
       const openDocumentById = (id) => {
         const entity = domain.db.getEntity(id)
         if (entity === null) {
@@ -1071,39 +1168,51 @@ window.__ModuleLoader__.load({
       }
 
       return h('div', { className: 'dsw-kgd' },
-        h('aside', { className: 'dsw-kgd-sidebar' },
-          h('div', { className: 'dsw-kgd-sidebar-head' },
-            h('div', { className: 'dsw-kgd-sidebar-title' }, en.documents),
-            h('div', { className: 'dsw-kgd-sidebar-count' },
+        h('nav', { className: 'dsw-kgd-nav', 'aria-label': en.documents },
+          h('div', { className: 'dsw-kgd-nav-summary' },
+            h('div', { className: 'dsw-kgd-nav-title' }, en.documents),
+            h('div', { className: 'dsw-kgd-nav-count' },
               `${en.documentsCount(docs.length)} · ${en.relationshipsCount(relationships.edges.length)}`)),
-          h('div', { className: 'dsw-kgd-doclist' },
+          h('div', { className: 'dsw-kgd-doclist', role: 'tablist', 'aria-label': en.documents },
             docs.length === 0
               ? h('div', { className: 'dsw-kgd-note', style: { padding: '8px' } }, en.noDocuments)
               : docs.map((doc) => {
-                  const entity = domain.db.getEntity(doc.entityId)
-                  const outCount = relationships.outgoing[doc.id]?.length ?? 0
-                  const backCount = relationships.incoming[doc.id]?.length ?? 0
                   const active = workspace.activeDocumentId === doc.id
-                  return h('button', {
+                  const dragging = dragDocId === doc.id
+                  const dropSide = dropHint !== null && dropHint.docId === doc.id && !dragging
+                    ? (dropHint.after ? 'dsw-kgd-doc-tab-drop-after' : 'dsw-kgd-doc-tab-drop-before')
+                    : null
+                  return h('div', {
                     key: doc.id,
-                    type: 'button',
-                    className: cx('dsw-kgd-docrow', active && 'dsw-kgd-docrow-active'),
-                    'aria-current': active ? 'true' : undefined,
-                    title: doc.title,
-                    onClick: () => selectDocument(doc.id),
+                    className: cx('dsw-kgd-doc-tab', active && 'dsw-kgd-doc-tab-active',
+                      dragging && 'dsw-kgd-doc-tab-dragging', dropSide),
+                    role: 'presentation',
+                    onDragOver: (event) => dragOverDoc(event, doc.id),
+                    onDragLeave: (event) => dragLeaveDoc(event, doc.id),
+                    onDrop: (event) => dropDoc(event, doc.id),
                   },
-                    h('span', { className: 'dsw-kgd-docrow-title' }, doc.title),
-                    h('span', { className: 'dsw-kgd-docrow-meta' },
-                      h('span', { className: 'dsw-kgd-docrow-entity' }, entity?.label ?? doc.entityId),
-                      outCount + backCount > 0
-                        ? h('span', {
-                            className: 'dsw-kgd-docrow-count',
-                            title: en.countsLabel(outCount, backCount),
-                            'aria-label': en.countsLabel(outCount, backCount),
-                          }, `${outCount}→ ${backCount}←`)
-                        : null))
+                    h('button', {
+                      type: 'button',
+                      role: 'tab',
+                      'aria-selected': active ? 'true' : 'false',
+                      className: 'dsw-kgd-doc-tab-label',
+                      title: doc.title,
+                      draggable: true,
+                      onDragStart: (event) => startDocDrag(event, doc.id),
+                      onDragEnd: endDocDrag,
+                      onClick: () => selectDocument(doc.id),
+                    }, doc.title),
+                    h('button', {
+                      type: 'button',
+                      className: 'dsw-kgd-doc-tab-close',
+                      'aria-label': `${en.deleteDocument} ${doc.title}`,
+                      title: `${en.deleteDocument} ${doc.title}`,
+                      draggable: false,
+                      onDragStart: (event) => event.preventDefault(),
+                      onClick: () => deleteDocumentById(doc.id),
+                    }, '×'))
                 })),
-          h('div', { className: 'dsw-kgd-sidebar-foot' },
+          h('div', { className: 'dsw-kgd-nav-new' },
             h('label', { className: 'dsw-kgd-label', htmlFor: 'dsw-kgd-new-entity' }, en.newDocumentFor),
             h('select', {
               id: 'dsw-kgd-new-entity',
@@ -1113,7 +1222,6 @@ window.__ModuleLoader__.load({
             },
               h('option', { value: '' }, en.chooseEntity),
               entities.map((entity) => h('option', { key: entity.id, value: entity.id }, entity.label))),
-            h('div', { style: { height: '6px' } }),
             h('button', {
               type: 'button',
               className: 'dsw-kgd-button',
@@ -1123,33 +1231,16 @@ window.__ModuleLoader__.load({
         h('main', { className: 'dsw-kgd-main' },
           activeDoc === null
             ? h('div', { className: 'dsw-kgd-state' }, en.noDocumentSelected)
-            : h(React.Fragment, null,
-                (() => {
-                  const entity = domain.db.getEntity(activeDoc.entityId)
-                  const outCount = relationships.outgoing[activeDoc.id]?.length ?? 0
-                  const backCount = relationships.incoming[activeDoc.id]?.length ?? 0
-                  return h('div', { className: 'dsw-kgd-main-head' },
-                    h('div', { className: 'dsw-kgd-doc-heading' },
-                      h('div', { className: 'dsw-kgd-doc-title' }, activeDoc.title),
-                      h('div', { className: 'dsw-kgd-doc-subtitle' },
-                        entity === null
-                          ? activeDoc.entityId
-                          : `${en.entitySubtitle(entity.label)} · ${entity.iri}`),
-                      h('div', { className: 'dsw-kgd-doc-hint' }, en.docHint(outCount, backCount))),
-                    h('div', { className: 'dsw-kgd-badges' },
-                      h('div', { className: 'dsw-kgd-doc-badge' }, 'Markdown'),
-                      h('div', { className: 'dsw-kgd-doc-badge' }, en.autosave)))
-                })(),
-                h(DocumentEditor, {
-                  key: activeDoc.id,
-                  documentId: activeDoc.id,
-                  initialMarkdown: activeDoc.markdown,
-                  db: domain.db,
-                  editorChunk: domain.editor,
-                  onContentChange: (markdown) => updateMarkdown(activeDoc.id, markdown),
-                  onEnsureDocument: ensureDocumentForEntity,
-                  onOpenDocument: openDocumentById,
-                }))),
+            : h(DocumentEditor, {
+                key: activeDoc.id,
+                documentId: activeDoc.id,
+                initialMarkdown: activeDoc.markdown,
+                db: domain.db,
+                editorChunk: domain.editor,
+                onContentChange: (markdown) => updateMarkdown(activeDoc.id, markdown),
+                onEnsureDocument: ensureDocumentForEntity,
+                onOpenDocument: openDocumentById,
+              })),
         notice !== null ? h('div', { className: 'dsw-kgd-toast', role: 'status' }, notice) : null)
     }
 

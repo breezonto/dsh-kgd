@@ -119,7 +119,8 @@ Pure configuration helper:
 ### `src/client.js` — browser entry, views, and store
 
 - **CDN loader**: the only dynamic `import()` calls; pinned Tiptap 3.35.3
-  modules from jsDelivr.
+  modules from esm.sh (canonicalized so the ProseMirror package graph is
+  shared).
 - **Chunk loader**: memoized `require.async` for `graph`, `documents`, and
   `editor`.
 - **Workspace store**: module-level `Map` keyed by `workspaceId`; both the
@@ -131,8 +132,10 @@ Pure configuration helper:
   from flushing through the editor's newly updated `onChange` after a tab
   switch. The canvas also flushes on `pagehide` and when the page becomes
   hidden.
-- **DocumentCanvas**: left document list (+ entity picker), active document
-  header, and the `DocumentEditor`.
+- **DocumentCanvas**: top document navigation bar (title-only document tabs
+  with drag-reorder and close/delete, plus the entity picker) and the
+  `DocumentEditor`. The active document's title/metadata header is only in the
+  right-side editor panel.
 - **DocumentEditor**: loads Tiptap, constructs the editor with
   `contentType: 'markdown'`, renders the formatting toolbar, and owns the
   Ctrl+Enter search palette (also opened by the toolbar **Search** button).
@@ -184,9 +187,11 @@ Pure configuration helper:
 ## Constraints
 
 - **No runtime build step** — plain JS chunks and the Host entry.
-- **Tiptap CDN** — jsDelivr ESM for Tiptap 3.35.3; network access is required
+- **Tiptap CDN** — esm.sh ESM for Tiptap 3.35.3; network access is required
   when an editor opens for the first time.
-- **Pinned URLs** — do not float the Tiptap version.
+- **Pinned URLs** — do not float the Tiptap version; stay on a CDN that
+  canonicalizes shared ProseMirror dependencies (esm.sh), or the keyed-plugin
+  duplicate-instance error returns.
 - **Tiptap timeout** — CDN loading times out after 20 seconds and shows the
   editor error state with **Retry**; document/graph chunk loading also offers
   **Retry**.

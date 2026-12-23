@@ -147,3 +147,18 @@ test('rename, markdown updates, and deletion keep the workspace consistent', () 
   assert.equal(deleted.activeDocumentId, 'ontology')
   assert.ok(!deleted.documentOrder.includes('knowledge-graph'))
 })
+
+test('reorderDocument moves a document before or after another', () => {
+  const workspace = seed()
+  const [first, second, third] = workspace.documentOrder
+  const movedAfter = documents.reorderDocument(workspace, first, third, true)
+  assert.deepEqual(movedAfter.documentOrder, [
+    second, third, first, ...workspace.documentOrder.slice(3),
+  ])
+  const movedBefore = documents.reorderDocument(workspace, third, first, false)
+  assert.deepEqual(movedBefore.documentOrder, [
+    third, first, second, ...workspace.documentOrder.slice(3),
+  ])
+  assert.equal(documents.reorderDocument(workspace, first, first, false), workspace)
+  assert.equal(documents.reorderDocument(workspace, 'missing', first, false), workspace)
+})

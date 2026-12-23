@@ -8,7 +8,7 @@
 
 | # | Requirement | Status |
 |---|---|---|
-| 1 | Use **Tiptap** as the Markdown document editor. | ✅ Tiptap 3.35.3 (core + starter-kit + markdown) via pinned jsDelivr ESM. |
+| 1 | Use **Tiptap** as the Markdown document editor. | ✅ Tiptap 3.35.3 (core + starter-kit + markdown) via pinned esm.sh ESM. |
 | 2 | Each document represents and describes one entity; metadata specifies the entity and the text content is the Markdown body. | ✅ `doc.entityId` + `doc.title` metadata; `doc.markdown` body. |
 | 3 | The view is backed by Knowledge Graph and Ontology data. | ✅ Mock graph entities/classes; class/ontology constraints still open (REQ-5). |
 | 4 | A search context menu opens with Ctrl+Enter to search an entity or class and insert its label into the text. | ✅ Palette with ranked search, filters, and label insertion. |
@@ -18,6 +18,12 @@
 | 8 | Organize the project like `dsh-kgv` (Host entry, split client chunks, docs, tests, manifest). | ✅ |
 | 9 | Persist documents and relationships across sessions through Plaza. | ✅ Workspace record via Plaza. |
 | 10 | Register as a dependent plugin of `dsh-plaza`. | ✅ Host provider + Client data view, provider id `kgd`. |
+| 11 | Put document navigation at the top of the view area (document tabs and New document entity picker) instead of a left sidebar. | ✅ (REQ-6) |
+| 12 | Remove the active document title/entity/count header from the editor area; keep metadata in the right-side panel. | ✅ (REQ-7) |
+| 13 | Document tabs mimic Plaza tabs: title-only labels, drag-reorder, and a close/delete control. | ✅ (REQ-8) |
+| 14 | The Ctrl+Enter search palette uses DSH theme tokens for its surface, elevation, borders, labels, hover fills, and controls so it matches both dark and light themes. | ✅ (REQ-9) |
+| 15 | Document tabs sit horizontally on the same top row as the Document for entity picker and Open or create controls. | ✅ (REQ-10) |
+| 16 | Load Tiptap from esm.sh so the Tiptap/ProseMirror dependency graph shares one module per version and avoids the keyed-plugin duplicate-instance error. | ✅ (REQ-11) |
 
 ## Non-functional requirements
 
