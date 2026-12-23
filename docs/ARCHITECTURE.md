@@ -132,12 +132,14 @@ Pure configuration helper:
   from flushing through the editor's newly updated `onChange` after a tab
   switch. The canvas also flushes on `pagehide` and when the page becomes
   hidden.
-- **DocumentCanvas**: top document navigation bar (title-only document tabs
-  with drag-reorder and close/delete, plus the entity picker) and the
-  `DocumentEditor`. The active document's title/metadata header is only in the
-  right-side editor panel.
+- **DocumentCanvas**: a top row above the editor with title-only document tabs
+  (drag-reorder, close/delete) and the entity picker, then the
+  `DocumentEditor`. The editor's formatting toolbar is portaled into the
+  right-side editor panel; the active document's title/metadata header is also
+  only in that panel.
 - **DocumentEditor**: loads Tiptap, constructs the editor with
-  `contentType: 'markdown'`, renders the formatting toolbar, and owns the
+  `contentType: 'markdown'`, owns the formatting toolbar (portaled into the
+  right-side editor panel via a module-level node host), and owns the
   Ctrl+Enter search palette (also opened by the toolbar **Search** button).
   `getMarkdown()` is sent to the store on each update. Link clicks to
   `dsh-doc://` are intercepted to open the target document; `dsh-class://`

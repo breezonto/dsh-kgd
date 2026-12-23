@@ -67,23 +67,24 @@ No browser render test is included. Verify the live view in the Web GUI.
 
 ## Manual test checklist
 
-1. Open **Plaza → + → Ontology Documents**. The tab appears, the top document
-   navigation bar shows the seed documents, and **Knowledge graph** opens. The
-   document tabs sit horizontally on the same row as **Document for entity**
-   and **Open or create**.
-2. Click another document tab in the top navigation bar. Its bound entity
+1. Open **Plaza → + → Ontology Documents**. The tab appears, the row above the
+   editor shows the seed documents, and **Knowledge graph** opens. Document
+   tabs sit on the same row as **Document for entity** and **Open or create**,
+   with the picker/button to the left of the tabs.
+2. Click another document tab in the row above the editor. Its bound entity
    metadata, title, and Markdown body change (the metadata is in the right
    panel). Tabs show only the document title.
 3. Press **Ctrl+Enter** in the editor. A search palette appears near the caret;
    type `person` and confirm both the `Person` class and the person entities
    (for example Ada Lovelace) appear.
-   Also check that the toolbar **Search** button opens the same palette.
+   Also check that the toolbar **Search** button in the right-side editor panel
+   opens the same palette.
 4. Use ↑/↓ and Enter. The selected entity/class label is inserted at the
    caret as a link followed by a space. The label is visible; clicking an
    entity link opens its document.
 5. Select **Ada Lovelace** when offered. A document for Ada Lovelace is
    created (if absent), a `dsh-doc://` link is inserted, and the new document
-   appears as a tab in the top navigation bar.
+   appears as a tab above the editor.
 6. Open the right-side editor panel. It shows the bound entity/IRI/classes,
    References and Backlinks, and the Markdown source. The counts update after
    inserting links. Collapse it with the Plaza header editor toggle and reopen
@@ -91,7 +92,7 @@ No browser render test is included. Verify the live view in the Web GUI.
    mirrors the same state.
 7. Insert a `dsh-class://` class label. It appears as a label but does not add a
    relationship in the panel; the class/ontology note remains visible.
-8. Change the document title. Blur/Enter commits it; the top navigation bar and
+8. Change the document title. Blur/Enter commits it; the document tab row and
    right-side metadata panel update. Leave and return to the tab; title and
    body persist.
 9. Create a document for `Charles Babbage` with the **Document for entity**

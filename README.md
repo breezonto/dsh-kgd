@@ -19,10 +19,12 @@ current behavior and the unanswered questions are recorded in
 ## What it adds
 
 - An **Ontology Documents** tab in Plaza with:
-  - a **top document navigation bar** with a single horizontal row of document
-    tabs (title only, like Plaza's tabs: drag to reorder, `×` to delete) and
-    the **Document for entity** picker with **Open or create**;
-  - a **Tiptap Markdown editor** with formatting toolbar;
+  - a **top row above the editor** with document tabs (title only, like
+    Plaza's tabs: drag to reorder, `×` to delete) and the **Document for
+    entity** picker with **Open or create** to the left of the tabs;
+  - a **formatting toolbar in the right-side editor panel** (Search, heading
+    selector, B/I/U/S, lists, quote, code, undo/redo);
+  - a **Tiptap Markdown editor** in the main area;
   - a **search context menu** opened with **Ctrl+Enter** (or Meta+Enter on
     macOS) near the caret, plus a **Search** toolbar button for mouse users.
     It uses DSH's theme tokens (menu surface, elevation, hover/label/border
@@ -56,10 +58,11 @@ current behavior and the unanswered questions are recorded in
 2. Install this bundle (`@local/dsh-kgd`) from this directory.
 3. Open Plaza and choose **+ → Ontology Documents**.
 4. A new tab starts with the mock graph's seed documents. Choose a document tab
-   in the top navigation bar (the tabs sit on the same row as the **Document
-   for entity** picker and **Open or create**) or create one for another
-   entity with that picker. Drag a tab to reorder it; click its `×` to delete
-   that document.
+   from the row above the editor (the **Document for entity** picker and
+   **Open or create** sit to the left of the tabs) or create one for another entity
+   with that picker. Drag a tab left/right to reorder it; click its `×` to
+   delete that document. The formatting toolbar lives in the right-side editor
+   panel.
 5. In the editor, press **Ctrl+Enter** to search entities and classes. Use
    **↑/↓**, **Enter**, and **Esc**; filter with **All / Entities / Classes**.
    Selecting an entity inserts its label as a link to that entity's document.

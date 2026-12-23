@@ -1,5 +1,8 @@
 # REQ-10 — Horizontal top navigation row
 
+> Superseded by [REQ-12](REQ-12.md): the document tabs and editor toolbar are
+> now vertical on the left instead of a horizontal top row.
+
 ## Summary
 
 Place the document tabs horizontally on the same row as the **Document for

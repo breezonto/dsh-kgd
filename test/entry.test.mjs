@@ -65,9 +65,13 @@ test('Client entry registers the kgd canvas/editor provider into Plaza', () => {
     useMemo: (fn) => fn(),
     useRef: (value) => ({ current: value }),
     useState: (value) => [value, () => {}],
+    useCallback: (fn) => fn,
+    useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(),
   }
+  const fakeReactDom = { createPortal: (node) => node }
   const requireStub = (specifier) => {
     if (specifier === 'react') return fakeReact
+    if (specifier === 'react-dom') return fakeReactDom
     throw new Error(`unexpected require(${specifier})`)
   }
   requireStub.async = async (specifier) => {

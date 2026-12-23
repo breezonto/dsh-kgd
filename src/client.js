@@ -20,8 +20,29 @@ window.__ModuleLoader__.load({
   id: '@local/dsh-kgd',
   factory(require) {
     const React = require('react')
+    const ReactDOM = require('react-dom')
     const h = React.createElement
     const { useEffect, useMemo, useRef, useState } = React
+
+    /** Observable DOM seat for the editor toolbar rendered in the right panel. */
+    function createNodeHostStore() {
+      let node = null
+      const listeners = new Set()
+      return {
+        subscribe(listener) {
+          listeners.add(listener)
+          return () => { listeners.delete(listener) }
+        },
+        getSnapshot() { return node },
+        set(next) {
+          if (node === next) return
+          node = next
+          for (const listener of listeners) listener()
+        },
+      }
+    }
+
+    const editorToolbarHostStore = createNodeHostStore()
 
     // ---------------------------------------------------------------------
     // CDN dependencies (browser-only; pinned)
@@ -385,9 +406,9 @@ window.__ModuleLoader__.load({
       .dsw-kgd-nav-title { font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
         text-transform: uppercase; color: var(--dsw-alias-label-secondary); }
       .dsw-kgd-nav-count { font-size: 11px; line-height: 16px;
-        color: var(--dsw-alias-label-secondary); white-space: nowrap; }
+        color: var(--dsw-alias-label-secondary); }
       .dsw-kgd-nav-new { flex: none; display: flex; align-items: center; gap: 6px;
-        flex-wrap: wrap; min-width: 0; margin-left: auto; }
+        flex-wrap: wrap; min-width: 0; }
       .dsw-kgd-nav-new .dsw-kgd-label { margin: 0; white-space: nowrap; }
       .dsw-kgd-nav-new .dsw-kgd-select { width: auto; min-width: 150px; max-width: 220px; }
       .dsw-kgd-nav-new .dsw-kgd-button { width: auto; white-space: nowrap; }
@@ -439,8 +460,9 @@ window.__ModuleLoader__.load({
       .dsw-kgd-button:disabled { opacity: 0.5; cursor: default; }
       .dsw-kgd-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
       .dsw-kgd-toolbar { flex: none; display: flex; align-items: center; gap: 3px; flex-wrap: wrap;
-        padding: 5px 20px; border-bottom: 1px solid var(--dsw-alias-border-l1);
-        background: var(--dsw-alias-bg-layer-1); }
+        padding: 0 0 8px; margin-bottom: 12px;
+        border-bottom: 1px solid var(--dsw-alias-border-l1);
+        background: transparent; }
       .dsw-kgd-tool { appearance: none; -webkit-appearance: none; border: 1px solid transparent;
         border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary);
         font-size: 11.5px; line-height: 20px; min-width: 24px; padding: 1px 6px; cursor: pointer; }
@@ -452,7 +474,7 @@ window.__ModuleLoader__.load({
         background: var(--dsw-alias-border-l1); }
       .dsw-kgd-heading-select { width: auto; min-width: 88px; padding: 1px 4px;
         font-size: 11.5px; line-height: 20px; }
-      .dsw-kgd-editor-scroll { flex: 1; min-height: 0; overflow-y: auto;
+      .dsw-kgd-editor-scroll { flex: 1; min-width: 0; min-height: 0; overflow-y: auto;
         padding: 26px clamp(18px, 5vw, 64px) 64px; }
       .dsw-kgd-editor-page { max-width: 820px; margin: 0 auto; }
       .dsw-kgd-content .ProseMirror { outline: none; min-height: 300px; font-size: 14px;
@@ -622,6 +644,10 @@ window.__ModuleLoader__.load({
       const paletteRef = useRef(null)
       const searchInputRef = useRef(null)
       const activeRowRef = useRef(null)
+      const toolbarHost = React.useSyncExternalStore(
+        editorToolbarHostStore.subscribe,
+        editorToolbarHostStore.getSnapshot,
+      )
 
       const onContentChangeRef = useRef(onContentChange)
       const onEnsureDocumentRef = useRef(onEnsureDocument)
@@ -1010,7 +1036,9 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dsw-kgd-content', ref: containerRef })))
 
       return h(React.Fragment, null,
-        renderToolbar(),
+        toolbarHost !== null && typeof ReactDOM.createPortal === 'function'
+          ? ReactDOM.createPortal(renderToolbar(), toolbarHost)
+          : null,
         editorBody,
         renderPalette())
     }
@@ -1173,6 +1201,22 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dsw-kgd-nav-title' }, en.documents),
             h('div', { className: 'dsw-kgd-nav-count' },
               `${en.documentsCount(docs.length)} · ${en.relationshipsCount(relationships.edges.length)}`)),
+          h('div', { className: 'dsw-kgd-nav-new' },
+            h('label', { className: 'dsw-kgd-label', htmlFor: 'dsw-kgd-new-entity' }, en.newDocumentFor),
+            h('select', {
+              id: 'dsw-kgd-new-entity',
+              className: 'dsw-kgd-select',
+              value: createEntityId,
+              onChange: (event) => setCreateEntityId(event.target.value),
+            },
+              h('option', { value: '' }, en.chooseEntity),
+              entities.map((entity) => h('option', { key: entity.id, value: entity.id }, entity.label))),
+            h('button', {
+              type: 'button',
+              className: 'dsw-kgd-button',
+              disabled: createEntityId === '',
+              onClick: createOrOpen,
+            }, en.createOrOpen)),
           h('div', { className: 'dsw-kgd-doclist', role: 'tablist', 'aria-label': en.documents },
             docs.length === 0
               ? h('div', { className: 'dsw-kgd-note', style: { padding: '8px' } }, en.noDocuments)
@@ -1211,23 +1255,7 @@ window.__ModuleLoader__.load({
                       onDragStart: (event) => event.preventDefault(),
                       onClick: () => deleteDocumentById(doc.id),
                     }, '×'))
-                })),
-          h('div', { className: 'dsw-kgd-nav-new' },
-            h('label', { className: 'dsw-kgd-label', htmlFor: 'dsw-kgd-new-entity' }, en.newDocumentFor),
-            h('select', {
-              id: 'dsw-kgd-new-entity',
-              className: 'dsw-kgd-select',
-              value: createEntityId,
-              onChange: (event) => setCreateEntityId(event.target.value),
-            },
-              h('option', { value: '' }, en.chooseEntity),
-              entities.map((entity) => h('option', { key: entity.id, value: entity.id }, entity.label))),
-            h('button', {
-              type: 'button',
-              className: 'dsw-kgd-button',
-              disabled: createEntityId === '',
-              onClick: createOrOpen,
-            }, en.createOrOpen))),
+                }))),
         h('main', { className: 'dsw-kgd-main' },
           activeDoc === null
             ? h('div', { className: 'dsw-kgd-state' }, en.noDocumentSelected)
@@ -1294,6 +1322,9 @@ window.__ModuleLoader__.load({
       })
       const [confirmDelete, setConfirmDelete] = useState(false)
       const [copyState, setCopyState] = useState('idle')
+      const toolbarHostRef = React.useCallback((node) => {
+        editorToolbarHostStore.set(node)
+      }, [])
 
       const relationships = useMemo(() => {
         if (domain === null || workspace === null) {
@@ -1386,6 +1417,7 @@ window.__ModuleLoader__.load({
       }
 
       return h('div', { className: 'dsw-kgd-panel' },
+        h('div', { className: 'dsw-kgd-panel-toolbar', ref: toolbarHostRef }),
         h('div', { className: 'dsw-kgd-panel-section' },
           h('div', { className: 'dsw-kgd-panel-heading' }, en.metadata),
           h('label', { className: 'dsw-kgd-label' }, en.title),

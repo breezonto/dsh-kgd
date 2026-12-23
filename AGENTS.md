@@ -8,9 +8,10 @@
 registers an **Ontology Documents** data view: a Tiptap Markdown editor whose
 documents are bound to entities from a mock graph database, with a
 Ctrl+Enter entity/class search context menu and document-reference
-relationships. Its document navigation (title-only document tabs with
-create/delete/reorder behavior + New document entity picker) sits at the top
-of the view area, above the active document.
+relationships. Its document tabs (title-only, create/delete/reorder) sit in a
+row above the editor, with the Document for entity / Open or create controls
+to their left; its formatting toolbar is rendered inside the right-side editor
+panel.
 
 ## Critical DSH constraints (do not re-learn these the hard way)
 
@@ -57,6 +58,11 @@ of the view area, above the active document.
    no tools, and no custom slots. It only uses Plaza's provider contract.
 10. **Class/ontology-level constraints are unresolved.** Do not invent an
     enforcement model; record proposals in `docs/requirements/REQ-5.md`.
+11. **The formatting toolbar is portaled into the right-side editor panel.**
+    `DocumentEditor` owns the Tiptap instance and toolbar, but renders the
+    toolbar through `react-dom` into a host rendered by `DocumentEditorPanel`
+    (the same module-level node-host pattern Plaza uses). Keep the Portal
+    target in the right panel; do not move the toolbar back into the canvas.
 
 ## Where things live
 
@@ -73,7 +79,7 @@ of the view area, above the active document.
 | `package.json` | Manifest (`dsh.bundle.patch`, `dsh.client.inject`, exports, engines). |
 | `locale/*.json` | Display metadata (`meta.title` / `meta.description`). |
 | `icon.svg` | Panel icon. |
-| `docs/` | Architecture, development guide, requirements (`REQ-0`, `REQ-1`…`REQ-11`). |
+| `docs/` | Architecture, development guide, requirements (`REQ-0`, `REQ-1`…`REQ-14`). |
 
 ## Extension cheatsheet
 

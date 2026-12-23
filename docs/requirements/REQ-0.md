@@ -22,8 +22,9 @@
 | 12 | Remove the active document title/entity/count header from the editor area; keep metadata in the right-side panel. | ✅ (REQ-7) |
 | 13 | Document tabs mimic Plaza tabs: title-only labels, drag-reorder, and a close/delete control. | ✅ (REQ-8) |
 | 14 | The Ctrl+Enter search palette uses DSH theme tokens for its surface, elevation, borders, labels, hover fills, and controls so it matches both dark and light themes. | ✅ (REQ-9) |
-| 15 | Document tabs sit horizontally on the same top row as the Document for entity picker and Open or create controls. | ✅ (REQ-10) |
+| 15 | Document tabs sit above the editor; the formatting toolbar lives in the right-side editor panel. | ✅ (REQ-13) |
 | 16 | Load Tiptap from esm.sh so the Tiptap/ProseMirror dependency graph shares one module per version and avoids the keyed-plugin duplicate-instance error. | ✅ (REQ-11) |
+| 17 | Place the Document for entity picker and Open or create controls to the left of the document tabs row. | ✅ (REQ-14) |
 
 ## Non-functional requirements
 
@@ -48,7 +49,8 @@
 3. **Client half is chunked.** Package-local `client.*.js` chunks are loaded
    with `require.async`; pure chunks never call `require` or dynamic
    `import()`. Chunks are cache-busted by the entry `src/client.js` rev.
-4. **Only baseline React is required.** Tiptap comes from pinned CDN imports.
+4. **Only baseline React is required plus `react-dom` for the toolbar portal.**
+   Tiptap comes from pinned CDN imports.
 5. **Markdown body is the source of truth for content.** Tiptap produces it
    with `@tiptap/markdown`; references are Markdown links with custom
    protocols.

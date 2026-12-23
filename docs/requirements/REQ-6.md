@@ -1,5 +1,8 @@
 # REQ-6 — Top document navigation
 
+> Layout superseded by [REQ-12](REQ-12.md): the document tabs now live in a
+> vertical left sidebar with the formatting toolbar, not a top navigation bar.
+
 ## Summary
 
 Move the Ontology Documents navigation from the left sidebar to the top of the
