@@ -83,7 +83,9 @@ No browser render test is included. Verify the live view in the Web GUI.
    appears in the left list.
 6. Open the right-side editor panel. It shows the bound entity/IRI/classes,
    References and Backlinks, and the Markdown source. The counts update after
-   inserting links.
+   inserting links. Collapse it with the fold button in its head and reopen it
+   from the collapsed right-edge **Editor** rail; confirm the Plaza header
+   panel toggle still mirrors the same state.
 7. Insert a `dsh-class://` class label. It appears as a label but does not add a
    relationship in the panel; the class/ontology note remains visible.
 8. Change the document title. Blur/Enter commits it; the left list and canvas

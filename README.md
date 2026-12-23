@@ -62,7 +62,9 @@ current behavior and the unanswered questions are recorded in
    The **Search** toolbar button opens the same palette for mouse users.
 6. Open the right-side editor panel to see the bound entity metadata, the
    **Relationships** section (references and backlinks), the Markdown source,
-   and workspace/graph stats.
+   and workspace/graph stats. Collapse it with the fold button in its head,
+   reopen it from the collapsed right-edge **Editor** rail, or use Plaza's
+   header panel toggle.
 7. Click a `dsh-doc://` link inside a document to open its document. Clicking a
    link to an entity that has no document yet creates that document.
 
