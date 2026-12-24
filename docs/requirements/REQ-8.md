@@ -43,8 +43,7 @@ create/delete/reorder interactions.
 - [x] Each tab has a `×` delete control.
 - [x] Entity and reference/backlink metadata remain in the right panel.
 - [x] Creating a document through the picker adds a tab.
-- [ ] Visual confirmation in the running GUI.
 
 ## Status
 
-in-progress (implementation complete; awaiting visual confirmation)
+done

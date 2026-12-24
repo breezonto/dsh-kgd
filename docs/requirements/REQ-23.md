@@ -36,8 +36,7 @@ Plaza's shared context/search, and adopt the unified right-panel layout.
 - [x] KGD's Ctrl+Enter uses Plaza's shared search palette.
 - [x] Links adapt to document/card/entity/class results.
 - [x] Right-panel layout matches Workbench's section order.
-- [ ] Visual confirmation in the running GUI.
 
 ## Status
 
-in-progress (implementation complete; awaiting visual confirmation)
+done

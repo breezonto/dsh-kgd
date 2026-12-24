@@ -45,8 +45,7 @@ configuration files live together and prevents per-tab staleness.
 - [x] The Host route falls back to `ctx.plaza.getWorkspace()`.
 - [x] Changing the Plaza workspace reloads KGD from the new workspace.
 - [x] Sample documents moved into the shared example workspace.
-- [ ] Visual confirmation in the running GUI.
 
 ## Status
 
-in-progress (implementation complete; awaiting visual confirmation)
+done

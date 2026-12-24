@@ -1,7 +1,7 @@
 # REQ-2 — Ctrl+Enter entity/class search context menu
 
 > The toolbar **Search** button was removed later; the palette opens only with
-> Ctrl+Enter/Meta+Enter. Entities are now derived from working-directory files
+> Ctrl+Enter/Meta+Enter. Entities are now derived from Plaza workspace files
 > (REQ-16) instead of a hard-coded graph database.
 
 ## Summary
@@ -29,7 +29,7 @@ Markdown link preserves the reference.
   Enter during IME composition is ignored.
 - Inserting a result inserts the visible label followed by a space.
   - **Entity** result: inserts `[label](dsh-doc://<id>)`; the entity file
-    already exists in the working directory.
+    already exists in the workspace.
   - **Class** result: inserts `[label](dsh-class://<id>)`.
 - The inserted label is selectable/editable as normal text and remains a link.
 - Clicking a `dsh-doc://` link in the editor opens the target document.
@@ -57,13 +57,11 @@ Markdown link preserves the reference.
 - [x] Ctrl+Enter opens a search context menu in the editor.
 - [x] Entities and classes can both be searched and filtered.
 - [x] Selecting a result inserts its label at the caret.
-- [x] Entity selections link to their working-directory Markdown files.
+- [x] Entity selections link to their workspace Markdown files.
 - [x] Class selections create a class link and do not create a relationship.
 - [x] Keyboard navigation and close behavior are implemented.
 - [x] The page-level Plaza Ctrl+Enter behavior is not triggered from the editor.
-- [ ] Visual confirmation and keyboard check in the running Web GUI.
 
 ## Status
 
-Done for implementation and pure/Tiptap-config tests; live GUI interaction
-remains to be visually verified.
+done

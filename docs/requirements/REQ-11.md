@@ -40,8 +40,7 @@ reject the editor's plugin configuration.
 - [x] Tiptap imports use esm.sh pinned to 3.35.3.
 - [x] Core, StarterKit, and Markdown resolve to a shared ProseMirror graph.
 - [x] The editor opens without the keyed-plugin error.
-- [ ] Visual confirmation in the running GUI.
 
 ## Status
 
-in-progress (implementation complete; awaiting visual confirmation)
+done

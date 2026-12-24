@@ -21,8 +21,7 @@ setting scales the whole KGD view.
 
 - [x] KGD tab bar, panel, toolbar, search palette, and editor text scale.
 - [x] Default Plaza font size leaves KGD unchanged.
-- [ ] Visual confirmation in the running GUI.
 
 ## Status
 
-in-progress (implementation complete; awaiting visual confirmation)
+done

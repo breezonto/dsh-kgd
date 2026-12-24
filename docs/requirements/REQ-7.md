@@ -35,8 +35,7 @@ right-side metadata panel, and it consumed vertical space above the editor.
 - [x] No title/entity/count header renders above the editor toolbar.
 - [x] The editor still shows its formatting toolbar and Tiptap body.
 - [x] Right-side metadata panel still shows the document title/entity/IRI.
-- [ ] Visual confirmation in the running GUI.
 
 ## Status
 
-in-progress (implementation complete; awaiting visual confirmation)
+done

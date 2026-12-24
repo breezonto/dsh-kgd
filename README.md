@@ -219,17 +219,16 @@ otherwise from `../../assets/plaza-example-workspace`.
 - [`AGENTS.md`](AGENTS.md) — shared context and hard-won DSH constraints.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — module boundaries and data flow.
 - [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — debug loop, tests, manual checklist.
-- [`docs/requirements/REQ-0.md`](docs/requirements/REQ-0.md) — baseline requirements.
+- [`docs/requirements/REQ-0.md`](docs/requirements/REQ-0.md) — current requirements.
+- [`docs/requirements/ARCHIVE.md`](docs/requirements/ARCHIVE.md) — retired/superseded requirement records.
 - [`docs/requirements/REQ-1.md`](docs/requirements/REQ-1.md) — Tiptap editor and document model.
 - [`docs/requirements/REQ-2.md`](docs/requirements/REQ-2.md) — Ctrl+Enter search context menu.
 - [`docs/requirements/REQ-3.md`](docs/requirements/REQ-3.md) — graph database/classes.
 - [`docs/requirements/REQ-4.md`](docs/requirements/REQ-4.md) — document-reference relationships.
 - [`docs/requirements/REQ-5.md`](docs/requirements/REQ-5.md) — open class/ontology-constraint requirements.
-- [`docs/requirements/REQ-16.md`](docs/requirements/REQ-16.md) — file-backed working-directory documents.
-- [`docs/requirements/REQ-17.md`](docs/requirements/REQ-17.md) — remove the toolbar Search button.
+- [`docs/requirements/REQ-16.md`](docs/requirements/REQ-16.md) — file-backed documents and the Host file API.
 - [`docs/requirements/REQ-18.md`](docs/requirements/REQ-18.md) — selection-popup formatting toolbar.
-- [`docs/requirements/REQ-19.md`](docs/requirements/REQ-19.md) — initial open-existing-file picker design (superseded by REQ-20 and REQ-24).
-- [`docs/requirements/REQ-20.md`](docs/requirements/REQ-20.md) — open-tabs model and tab close; original working-directory picker (explorer UI superseded by REQ-24).
+- [`docs/requirements/REQ-20.md`](docs/requirements/REQ-20.md) — open-tabs model and tab close; workspace explorer for opening and creating documents.
 - [`docs/requirements/REQ-21.md`](docs/requirements/REQ-21.md) — right panel starts below the document tabs bar.
 - [`docs/requirements/REQ-22.md`](docs/requirements/REQ-22.md) — follow Plaza's font-size setting.
 - [`docs/requirements/REQ-23.md`](docs/requirements/REQ-23.md) — Card identity, shared context/search, and right-panel layout.

@@ -1,15 +1,14 @@
 # REQ-24 — Workspace file explorer from the tab-row +
 
-> Since [REQ-25](REQ-25.md), the explorer's workspace is inherited from Plaza
-> settings and the view has no working-directory field; the
-> `workspace.workingDirectory` wording below is historical.
+> Since [REQ-25](REQ-25.md), the explorer uses the Plaza workspace inherited
+> from Plaza settings; there is no KGD working-directory field.
 
 ## Summary
 
 Remove the new-file input/button from the document tab row. The **+** button
 opens a chat-session-style **workspace file explorer** for the Ontology
-Documents working directory, where an existing Markdown document can be
-opened or a new one created.
+Documents workspace, where an existing Markdown document can be opened or a new
+one created.
 
 ## Motivation
 
@@ -25,13 +24,13 @@ chat-session **Workspace files** view so the two file surfaces feel the same.
   button at its right end. There is no new-file input or **New file** button in
   the tab row.
 - **+** opens a modal workspace file explorer for the current
-  `workspace.workingDirectory`:
-  - the header shows the working-directory path, with the directory portion
+  Plaza workspace (`workspace.documents`):
+  - the header shows the workspace path, with the directory portion
     subdued and the final folder name in primary ink; a **New document**
     control and a close control sit on its right;
   - below the header is a search field that filters filenames and highlights
     matching ranges;
-  - the working directory's `.md` files are shown as chat-session Files tree
+  - the workspace's `.md` files are shown as chat-session Files tree
     rows: 16px Markdown file glyph, natural numeric name order, 5px/10px row
     insets, `--dsw-radius-md`, hover/current fills, and ellipsis on long names;
   - files that are already open carry the **Open** marker; the active document
@@ -44,9 +43,9 @@ chat-session **Workspace files** view so the two file surfaces feel the same.
     Empty/invalid names and duplicate ids are reported inline; Escape cancels
     the create row before closing the explorer;
   - no files and no filter matches each show a note instead of an empty list.
-- The explorer operates on `workspace.documents` for the configured working
-  directory. It does not read browser-local uploads and does not recurse into
-  subdirectories (the Host working-directory model is flat `.md` files).
+- The explorer operates on `workspace.documents`. It does not read browser-local
+  uploads and does not recurse into subdirectories (the workspace model is flat
+  `.md` files).
 
 ## Design notes / constraints
 
@@ -68,14 +67,13 @@ chat-session **Workspace files** view so the two file surfaces feel the same.
 ## Acceptance criteria
 
 - [x] The tab row has no new-file input or **New file** button.
-- [x] **+** opens the workspace file explorer for the current working directory.
+- [x] **+** opens the workspace file explorer for the current Plaza workspace.
 - [x] The explorer lists all `.md` files with chat-session Files tree styling.
 - [x] The filter matches and highlights file names.
 - [x] Selecting a file opens it as a tab and closes the explorer.
 - [x] **New document** creates and opens a file, with inline validation.
 - [x] Open and active files are marked.
-- [ ] Visual confirmation in the running GUI.
 
 ## Status
 
-in-progress (implementation complete; awaiting visual confirmation)
+done

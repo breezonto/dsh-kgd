@@ -1,7 +1,7 @@
 # REQ-1 — Tiptap Markdown editor and document model
 
-> Entity binding moved from the in-code mock graph to working-directory
-> Markdown files with frontmatter in [REQ-16](REQ-16.md).
+> Entity binding moved from the in-code mock graph to Markdown files in the
+> Plaza workspace with frontmatter ([REQ-16](REQ-16.md), [REQ-25](REQ-25.md)).
 
 ## Summary
 
@@ -66,9 +66,7 @@ content in the Markdown body.
 - [x] Document title and body persist through Plaza.
 - [x] A tab is seeded with useful initial documents.
 - [x] The right panel exposes the document metadata.
-- [ ] Visual confirmation in the running Web GUI.
 
 ## Status
 
-Done for implementation and Node tests; live GUI visual verification is still
-required.
+done

@@ -79,12 +79,11 @@ editor prototype.
 
 ## Proposed increments (not implemented)
 
-- **REQ-6 (proposal)** — Class documents and class hierarchy.
-  Decide Option A/B/C above; add class metadata, subclass links, and navigation.
-- **REQ-7 (proposal)** — Constraint representation and validation.
-  Choose SHACL-like or custom frontmatter constraints; add validation timing,
-  diagnostics, and tests.
-- **REQ-8 (proposal)** — Typed relationship edges.
+- **Class documents and class hierarchy.** Decide Option A/B/C above; add
+  class metadata, subclass links, and navigation.
+- **Constraint representation and validation.** Choose SHACL-like or custom
+  frontmatter constraints; add validation timing, diagnostics, and tests.
+- **Typed relationship edges.**
   Add types (instanceOf, references, domain/range) while preserving the current
   document-reference edge as the untyped default.
 

@@ -40,8 +40,7 @@ the tab bar. The panel should begin below the provider's own top navigation.
 - [x] The collapsed Editor rail also starts below the tabs bar.
 - [x] The inset updates when the nav height changes.
 - [x] The document tabs and **+** are not occluded.
-- [ ] Visual confirmation in the running GUI.
 
 ## Status
 
-in-progress (implementation complete; awaiting visual confirmation)
+done

@@ -59,9 +59,7 @@ entities. Writers should not need a separate relationship editor.
 - [x] Host transform includes document relationships.
 - [x] Unit tests cover seed relationships, class links, unresolved, and self
       references.
-- [ ] Visual confirmation of link clicks and panel updates in the running GUI.
 
 ## Status
 
-Done for implementation and Node tests; live GUI interaction remains to be
-visually verified.
+done

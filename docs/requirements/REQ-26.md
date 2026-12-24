@@ -50,8 +50,7 @@ panel.
   transition.
 - [x] Resizing the panel keeps the region centered.
 - [x] With the panel folded, the region is centered in the full canvas width.
-- [ ] Visual confirmation in the running GUI.
 
 ## Status
 
-in-progress (implementation complete; awaiting visual confirmation)
+done

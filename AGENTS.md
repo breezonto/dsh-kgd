@@ -148,7 +148,7 @@ opens the workspace file explorer described below.
 | `package.json` | Manifest (`dsh.bundle.patch`, `dsh.client.inject`, exports, engines). |
 | `locale/*.json` | Display metadata (`meta.title` / `meta.description`). |
 | `icon.svg` | Panel icon. |
-| `docs/` | Architecture, development guide, requirements (`REQ-0`, `REQ-1`…`REQ-25`). |
+| `docs/` | Architecture, development guide, current requirements (`REQ-0` + `REQ-N`), and retired entries (`ARCHIVE.md`). |
 
 ## Extension cheatsheet
 

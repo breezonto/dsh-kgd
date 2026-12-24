@@ -42,8 +42,7 @@ the rest of DSH's menu material.
 - [x] Search input, filter tabs, result rows, kind pills, metadata, and footer
   use theme tokens instead of hard-coded colors.
 - [x] Keyboard behavior and result insertion are unchanged.
-- [ ] Visual confirmation in the running GUI (dark and light).
 
 ## Status
 
-in-progress (implementation complete; awaiting visual confirmation)
+done

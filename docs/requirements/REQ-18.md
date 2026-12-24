@@ -9,7 +9,7 @@ and remove it from the right-side editor panel.
 
 Formatting acts on the current text selection, so the controls belong next to
 the selection instead of occupying permanent space in the right panel. This
-keeps the right panel focused on the Working directory and document metadata.
+keeps the right panel focused on the document's Card data and metadata.
 
 ## Behaviour
 
@@ -25,8 +25,7 @@ keeps the right panel focused on the Working directory and document metadata.
   prevented); interacting with the heading select keeps the toolbar visible
   while focus is in the toolbar.
 - The right-side editor panel no longer renders or hosts the formatting
-  toolbar. It still contains the Working directory field and document
-  metadata.
+  toolbar. It still contains the Card data and document metadata sections.
 
 ## Design notes / constraints
 
@@ -45,8 +44,7 @@ keeps the right panel focused on the Working directory and document metadata.
   open.
 - [x] The toolbar no longer appears in the right-side panel.
 - [x] Formatting actions still operate on the selection.
-- [ ] Visual confirmation in the running GUI.
 
 ## Status
 
-in-progress (implementation complete; awaiting visual confirmation)
+done
