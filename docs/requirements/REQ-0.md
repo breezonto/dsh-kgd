@@ -16,7 +16,7 @@
 | 6 | A relationship is made when a document refers to another document. | ✅ `dsh-doc://` links → directed relationship graph. |
 | 7 | Class and ontology-level constraints are not resolved yet and must be captured as requirements. | ✅ `REQ-5.md` records current behavior, open questions, and proposed increments. |
 | 8 | Organize the project like `dsh-kgv` (Host entry, split client chunks, docs, tests, manifest). | ✅ |
-| 9 | Persist documents as Markdown files in the working directory and tab state through Plaza. | ✅ Files via `/api/kgd`; record mirror + tab order/active via Plaza (REQ-16). |
+| 9 | Persist documents as Markdown files in the Plaza workspace and tab state through Plaza. | ✅ Files via `/api/kgd`; record mirror + tab order/active via Plaza (REQ-16). |
 | 10 | Register as a dependent plugin of `dsh-plaza`. | ✅ Host provider + Client data view, provider id `kgd`. |
 | 11 | Put document tabs at the top of the view area instead of a left sidebar. | ✅ (REQ-6) |
 | 12 | Remove the active document title/entity/count header from the editor area; keep metadata in the right-side panel. | ✅ (REQ-7) |
@@ -26,14 +26,15 @@
 | 16 | Load Tiptap from esm.sh so the Tiptap/ProseMirror dependency graph shares one module per version and avoids the keyed-plugin duplicate-instance error. | ✅ (REQ-11) |
 | 17 | Place the Document for entity picker and Open or create controls to the left of the document tabs row. | Removed by REQ-16 |
 | 18 | Remove the Documents / document-count / relationship-count summary from the tab row. | ✅ (REQ-15) |
-| 19 | Edit a configurable working directory of `.md` files with create/read/update/delete and move the former mock entities into the default `documents/` directory; remove the entity picker/label. | ✅ (REQ-16) |
+| 19 | Edit `.md` files in a configurable directory with create/read/update/delete and move the former mock entities into files; remove the entity picker/label. | ✅ (REQ-16; workspace now inherited via REQ-25) |
 | 20 | Remove the Search button from the editor toolbar; keep the Ctrl+Enter search palette. | ✅ (REQ-17) |
 | 21 | Show the formatting toolbar as a popup on text selection in the editor, not in the right-side panel. | ✅ (REQ-18) |
 | 22 | Add a + button in the document tab row to open an existing Markdown file. | Superseded by REQ-20 |
-| 23 | Keep files in the working directory when closing tabs; tab × closes, right-panel delete deletes, and + lists/reopens working-directory files. | ✅ (REQ-20) |
+| 23 | Keep files in the Plaza workspace when closing tabs; tab × closes, right-panel delete deletes, and + lists/reopens workspace files. | ✅ (REQ-20) |
 | 24 | Start the right-side editor panel below the document tabs bar so it does not occlude the tabs or +. | ✅ (REQ-21) |
 | 25 | Represent every document as a Plaza Card, use Plaza's shared context/search, and unify the right-panel section order. | ✅ (REQ-23) |
 | 26 | Remove the new-file control from the tab row; **+** opens a chat-session-style workspace file explorer to open an existing document or create a new one. | ✅ (REQ-24) |
+| 27 | Inherit the workspace from Plaza settings instead of owning a working-directory setting; remove the right-panel path field. | ✅ (REQ-25) |
 
 ## Non-functional requirements
 
@@ -67,7 +68,9 @@
    menus; the editor's handler owns the shortcut inside the document.
 7. **File access goes through the Host route.** The Client/Plaza bundle cannot
    read or write arbitrary host files directly; `/api/kgd` owns working
-   directory listing and file create/update/delete (default auth required).
+   workspace listing and file create/update/delete (default auth required). With
+   no explicit directory, the Host resolves the workspace through
+   `ctx.plaza.getWorkspace()`.
 
 ## Roadmap
 

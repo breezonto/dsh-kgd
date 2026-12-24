@@ -20,7 +20,6 @@
 | `src/client.editor.js` | Pure chunk: Tiptap extension config + reference insertion. |
 | `cordis.patch.yml` | Loader patch inserting `kgd`. |
 | `package.json` | Manifest (`dsh.bundle.patch`, `dsh.client.inject`, exports, engines). |
-| `documents/` | Default working directory with one `.md` file per former mock entity. |
 | `locale/*.json` | Plugin Manager display metadata. |
 | `icon.svg` | Panel icon. |
 | `test/` | Node test harness + tests. |
@@ -57,9 +56,9 @@ cd test && node --test
   materializes its factory with a strict `require` stub.
 - `graph.test.mjs` — entities built from the default files, classes,
   hierarchy, ranked search, custom data.
-- `documents.test.mjs` — default working-directory files, frontmatter/file
-  round-trip, normalization, reference extraction, relationship graph (default
-  data = 29 document relationships), unresolved/self references,
+- `documents.test.mjs` — example-workspace files, frontmatter/file
+  round-trip, normalization, reference extraction, relationship graph (example
+  workspace data = 29 document relationships), unresolved/self references,
   ensure/open, rename/update/delete, addDocument, reorder.
 - `editor.test.mjs` — StarterKit/Link/Markdown configuration, insertion
   content, href encoding, error handling.
@@ -73,13 +72,13 @@ No browser render test is included. Verify the live view in the Web GUI.
 1. Open **Plaza → + → Ontology Documents**. The row above the editor shows the
    open document tabs and a **+** button; there is no new-file input. Tabs show
    only filenames, and no **Document for entity** label or picker is present.
-   Use **+** to open the workspace file explorer and open any of the 14 default
-   `documents/` files.
-2. Open the right-side editor panel. Its **Working directory** field shows the
-   plugin's absolute `documents/` path. Apply a different existing directory
-   (for example a temporary folder containing `.md` files) and confirm the
-   working directory's files are listed by the **+** explorer (switching
-   directories closes the current tabs); apply the default path again.
+   Use **+** to open the workspace file explorer and open any of the 14 example
+   workspace Markdown files.
+2. Open the right-side editor panel. It has no **Working directory** field; KGD
+   inherits the workspace from **Plaza settings**. Change the Plaza workspace
+   to a different directory (for example a temporary folder containing `.md`
+   files) and confirm the view reloads the new workspace and its tabs close;
+   restore the example workspace again.
    Confirm the right panel and its collapsed rail start below the document
    tabs bar and do not cover the tabs or **+**. Confirm the panel order is
    **Card data → Metadata → Relationships & properties** and the last two
@@ -88,11 +87,11 @@ No browser render test is included. Verify the live view in the Web GUI.
    body change (metadata comes from the file frontmatter and is shown in the
    right panel; the file also has a `CD...` Card ID in frontmatter).
 4. Click **New document** in the explorer header, enter a name, and click
-   **Create**. Confirm a new `<name>.md` appears in the working directory, a tab
+   **Create**. Confirm a new `<name>.md` appears in the workspace, a tab
    is added and selected, and editing it saves the frontmatter + body back to
    the file. Confirm invalid or duplicate names show the inline explorer error.
    Click the **+** button at the right end of the tab row, choose a closed
-   `.md` file from the working directory, and confirm it opens as the selected
+   `.md` file from the workspace, and confirm it opens as the selected
    tab. Open files carry the **Open** marker; the active file is highlighted.
    The explorer rows, header path, file glyphs, and filter field should match
    the chat-session workspace Files explorer's styling.
@@ -111,20 +110,20 @@ No browser render test is included. Verify the live view in the Web GUI.
    right-side metadata panel update, and the file frontmatter's `label` changes.
 9. Drag a document tab left/right to reorder it; reload and confirm the order
    persists. Click a tab's `×` to close it and confirm the file remains in the
-   working directory and can be reopened with **+**; the active document moves
+   workspace and can be reopened with **+**; the active document moves
    to a neighbor.
 10. Delete a document from the right panel (two-step confirmation). Its `.md`
     file is removed; links to it become unresolved where applicable.
-11. Reload the page and re-enter the tab. Files, edits, tab order, active file,
-    and the working directory are restored; external edits to files are read on
-    page reload.
+11. Reload the page and re-enter the tab. Files, edits, tab order, and active
+    file are restored; external edits to files are read on page reload. The
+    workspace comes from Plaza settings, not from KGD.
 12. Edit tab A and switch to tab B within the debounce window. Reload and
     confirm tab A's file has the final edit and tab B's file was not overwritten.
 
 ## Adding or swapping data
 
-- **Entities:** add/edit/remove Markdown files in `documents/` (or the user's
-  configured working directory). Frontmatter supplies `label`, `iri`,
+- **Entities:** add/edit/remove Markdown files in the Plaza workspace root.
+  Frontmatter supplies `label`, `iri`,
   `aliases`, `classes`, `description`, and a Plaza-generated `cardId`; the body
   is the document Markdown. KGD registers the resulting Cards and classes in
   `plaza.shared`.
@@ -174,6 +173,7 @@ No browser render test is included. Verify the live view in the Web GUI.
   - `https://esm.sh/@tiptap/core@3.35.3`
   - `https://esm.sh/@tiptap/starter-kit@3.35.3`
   - `https://esm.sh/@tiptap/markdown@3.35.3`
-- Default working directory: this plugin's `documents/` folder (14 `.md` files).
+- Sample Plaza workspace: `assets/plaza-example-workspace` (14 `.md` files at
+  its root).
 - Unauthenticated `curl http://127.0.0.1:3080/api/kgd/directory` returns 401
   (route exists, auth required).

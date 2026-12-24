@@ -3,7 +3,8 @@
 > The tab model and new-file flow here were superseded by
 > [REQ-20](REQ-20.md) (tabs represent open files; closing keeps the file) and
 > [REQ-24](REQ-24.md) (documents are opened/created from the **+** workspace
-> file explorer, not a tab-row new-file input).
+> file explorer, not a tab-row new-file input). The configurable working
+> directory is now inherited from Plaza settings ([REQ-25](REQ-25.md)).
 
 ## Summary
 

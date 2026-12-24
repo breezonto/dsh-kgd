@@ -3,13 +3,15 @@ import { join } from 'node:path'
 import { loadModule, pluginRoot } from './harness/load-chunk.mjs'
 
 /**
- * Materialize the default working-directory Markdown files into the in-memory
- * document/workspace model used by the tests.
+ * Materialize the example Plaza workspace's Markdown files into the in-memory
+ * document/workspace model used by the tests. The workspace is set at the
+ * Plaza level; KGD no longer ships a private documents directory.
  */
 export function loadDefaultDocuments() {
   const documents = loadModule('client.documents.js')
   const graph = loadModule('client.graph.js')
-  const directory = join(pluginRoot(), 'documents')
+  const directory = process.env.PLAZA_WORKSPACE
+    ?? join(pluginRoot(), '..', '..', 'assets', 'plaza-example-workspace')
   const names = readdirSync(directory).filter((name) => name.endsWith('.md')).sort()
   const docs = []
   for (const name of names) {

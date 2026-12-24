@@ -6,13 +6,13 @@
 
 **dsh-kgd** (`@local/dsh-kgd`) is a **dependent plugin of `dsh-plaza`**. It
 registers an **Ontology Documents** data view: a file-backed Tiptap Markdown
-editor for a working directory of Markdown files, with a
+editor for Markdown files in the Plaza workspace, with a
 Ctrl+Enter entity/class search context menu and document-reference
 relationships. Each file is one entity document with frontmatter metadata.
 Each document is also a Plaza **Card** (`CD` + numeric id in frontmatter).
 Its filename-only document tabs sit in a row above the editor; the formatting
-toolbar pops up near selected text, and the Working directory field is in the
-right-side editor panel. The tab row shows the currently **open** files; **×**
+toolbar pops up near selected text. The tab row shows the currently **open**
+files; **×**
 closes a tab without deleting the file. **+** at the right end of the tab row
 opens the workspace file explorer described below.
 
@@ -40,10 +40,10 @@ opens the workspace file explorer described below.
    across versions and raised `Adding different instances of a keyed plugin
    (plugin$)`. `client.editor.js` receives the classes and stays
    pure/testable. Do not add a runtime bundler or npm React dependency.
-6. **One working-directory store is shared by canvas and editor, but only the
+6. **One workspace store is shared by canvas and editor, but only the
    canvas persists it.** Plaza renders the canvas and the right-side editor as
-   siblings. They connect to the same module-level store keyed by the working
-   directory; changes are debounced (350 ms) and flushed on unmount via
+   siblings. They connect to the same module-level store keyed by the Plaza
+   workspace; changes are debounced (350 ms) and flushed on unmount via
    `store.attachPersist`. The canvas attaches the persister (writes/deletes
    changed Markdown files and updates the Plaza tab record); the right-side
    editor panel must pass `persist: false`. Otherwise duplicate file writes
@@ -53,7 +53,7 @@ opens the workspace file explorer described below.
    links are class labels and do not. Code fences and inline code are ignored
    when extracting references.
 8. **A document is one Markdown file**; `doc.id === doc.entityId === filename
-   without .md`. The working directory lists flat `.md` files. There is no
+   without .md`. The workspace root lists flat `.md` files. There is no
    hard-coded entity list: entities are derived from file frontmatter.
    `workspace.documents` mirrors **all** files; `workspace.documentOrder` lists
    only the open tabs. Closing a tab removes it from `documentOrder`; it never
@@ -61,7 +61,9 @@ opens the workspace file explorer described below.
 9. **The Host owns the working-directory file API.** `index.js` registers a
    `webServer` prefix route `/api/kgd` for listing a directory and writing or
    deleting `.md` files. The client uses same-origin `fetch('/api/kgd/...')`;
-   routes stay authenticated (default auth required).
+   routes stay authenticated (default auth required). With no explicit
+   directory, the route resolves KGD's workspace from
+   `ctx.plaza.getWorkspace()`; KGD does not ship or own a workspace directory.
 10. **Class/ontology-level constraints are unresolved.** Do not invent an
     enforcement model; record proposals in `docs/requirements/REQ-5.md`.
 11. **The formatting toolbar is a selection popup in the editor.**
@@ -70,8 +72,11 @@ opens the workspace file explorer described below.
     editor is focused. It is not rendered in the right-side editor panel.
     Keep the toolbar tied to the editor selection and keep toolbar button
     `mousedown` prevented so acting on it does not lose the selection.
-12. **Entities moved from source to files.** The default working directory is
-    `documents/` (14 `.md` files). Frontmatter is YAML-like with JSON-literal
+12. **Entities moved from source to files.** The sample Plaza workspace
+    (`assets/plaza-example-workspace`) contains the 14 `.md` files at its root.
+    KGD no longer has its own working-directory setting; the workspace comes
+    from Plaza settings and is passed to both the canvas and editor as the
+    `workspace` prop. Frontmatter is YAML-like with JSON-literal
     values (`label`, `iri`, `aliases`, `classes`, `description`, timestamps);
     the Tiptap body excludes frontmatter. Ontology **classes** remain built-in
     in `src/client.graph.js`; do not re-add a hard-coded entity list there.
@@ -85,8 +90,8 @@ opens the workspace file explorer described below.
     control reveals an inline create row; creating adds a Plaza Card id through
     `plaza.cards.createId()`, calls `addDocument`, and opens the new tab.
     Invalid names and duplicates are reported inline in the explorer. There is
-    no new-file input in the tab row, and file context stays tied to
-    `workingDirectory`; the explorer is not a browser-local upload.
+    no new-file input in the tab row, and file context stays tied to the Plaza
+    workspace; the explorer is not a browser-local upload.
 
     The row/icon/search CSS is copied from the chat-session explorer
     (`ui-sidebar-files` FileTree and FilesBody) using the same DSH tokens:
@@ -125,7 +130,7 @@ opens the workspace file explorer described below.
 
 | File | Purpose |
 |---|---|
-| `index.js` | Host half: registers the `kgd` Plaza provider + `kgdTransform` and serves `/api/kgd` file CRUD for the working directory. |
+| `index.js` | Host half: registers the `kgd` Plaza provider + `kgdTransform` and serves `/api/kgd` file CRUD for the inherited Plaza workspace. |
 | `src/client.js` | Browser entry: React canvas/editor, workspace store, workspace file explorer, Tiptap CDN loader, shared-search adapter, registration. |
 | `src/client.graph.js` | Chunk: built-in ontology classes + graph-database factory + ranked search (entities come from files). |
 | `src/client.documents.js` | Chunk: document model, Markdown-file frontmatter parsing/serialization, reference extraction, relationship graph, workspace operations. |
@@ -134,15 +139,14 @@ opens the workspace file explorer described below.
 | `test/` | Node test harness + unit/registration tests (no browser, no DSH). |
 | `cordis.patch.yml` | Loader patch that inserts the `kgd` row. |
 | `package.json` | Manifest (`dsh.bundle.patch`, `dsh.client.inject`, exports, engines). |
-| `documents/` | Default working directory: one `.md` file per former mock entity. |
 | `locale/*.json` | Display metadata (`meta.title` / `meta.description`). |
 | `icon.svg` | Panel icon. |
-| `docs/` | Architecture, development guide, requirements (`REQ-0`, `REQ-1`…`REQ-23`). |
+| `docs/` | Architecture, development guide, requirements (`REQ-0`, `REQ-1`…`REQ-25`). |
 
 ## Extension cheatsheet
 
-- **Change the default entities:** add/edit/remove Markdown files in
-  `documents/` (frontmatter supplies label, IRI, aliases, classes,
+- **Change the entities:** add/edit/remove Markdown files at the root of the
+  Plaza workspace (frontmatter supplies label, IRI, aliases, classes,
   description); update test counts in `test/documents.test.mjs` and
   `test/entry.test.mjs` where needed.
 - **Change ontology classes:** edit `MOCK_CLASSES` in `src/client.graph.js`
@@ -182,5 +186,6 @@ cd test && node --test
 The pure chunks are materialized in Node by
 `test/harness/load-chunk.mjs`. `entry.test.mjs` also imports the Host entry and
 materializes `src/client.js` with a fake React + Plaza to verify provider
-registration. Browser rendering is not available in this harness; verify that
+registration. The document tests read `PLAZA_WORKSPACE` when set and otherwise
+the shared `assets/plaza-example-workspace` directory. Browser rendering is not available in this harness; verify that
 in the running Web GUI and report what remains unverified.

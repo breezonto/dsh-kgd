@@ -3,7 +3,9 @@
 > The picker UI and its standalone new-file input were superseded by
 > [REQ-24](REQ-24.md): **+** opens a chat-session-style workspace file
 > explorer, and documents are created from that explorer. The open-tabs file
-> model and tab-close behavior below remain current.
+> model and tab-close behavior below remain current. Since
+> [REQ-25](REQ-25.md), the working directory is the Plaza workspace inherited
+> from Plaza settings.
 
 ## Summary
 

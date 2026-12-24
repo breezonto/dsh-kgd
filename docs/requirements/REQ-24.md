@@ -1,5 +1,9 @@
 # REQ-24 — Workspace file explorer from the tab-row +
 
+> Since [REQ-25](REQ-25.md), the explorer's workspace is inherited from Plaza
+> settings and the view has no working-directory field; the
+> `workspace.workingDirectory` wording below is historical.
+
 ## Summary
 
 Remove the new-file input/button from the document tab row. The **+** button

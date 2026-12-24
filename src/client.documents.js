@@ -185,9 +185,6 @@ window.__ModuleLoader__.load({
         ? value.activeDocumentId
         : (order[0] ?? null)
 
-      const workingDirectory = typeof value.workingDirectory === 'string' && value.workingDirectory !== ''
-        ? value.workingDirectory
-        : null
       const workspace = {
         schemaVersion: WORKSPACE_SCHEMA_VERSION,
         workspaceId,
@@ -195,7 +192,6 @@ window.__ModuleLoader__.load({
         documentOrder: order,
         activeDocumentId,
       }
-      if (workingDirectory !== null) workspace.workingDirectory = workingDirectory
       return workspace
     }
 
@@ -436,7 +432,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Close a document tab while leaving its file in the working directory. */
+    /** Close a document tab while leaving its file in the workspace. */
     function closeDocument(workspace, id) {
       if (workspace === null || typeof workspace !== 'object') return workspace
       if (workspace.documents?.[id] === undefined) return workspace

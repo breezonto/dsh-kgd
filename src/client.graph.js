@@ -2,7 +2,7 @@
  * dsh-kgd — `client.graph.js` (package-local chunk).
  *
  * The built-in ontology classes and graph-database factory. Entities are
- * supplied from the Markdown files in the working directory. The database is
+ * supplied from the Markdown files in the Plaza workspace. The database is
  * deliberately small and pure: the rest of the view only talks to the
  * `GraphDatabase` shape returned by
  * `createMockGraphDatabase()` (lookup, class hierarchy, and ranked search), so
@@ -127,7 +127,7 @@ window.__ModuleLoader__.load({
 
     /**
      * Build a graph database over the supplied entities and classes. Omitted
-     * entities start empty (the working-directory files supply them); omitted
+     * entities start empty (the workspace files supply them); omitted
      * classes use the built-in ontology classes.
      */
     function createMockGraphDatabase(options = {}) {

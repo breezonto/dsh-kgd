@@ -20,7 +20,7 @@ function seed() {
   return { ...defaultWorkspace, workspaceId: 'ws-test' }
 }
 
-test('loads documents from the default working directory', () => {
+test('loads documents from the example Plaza workspace', () => {
   const workspace = seed()
   assert.equal(workspace.schemaVersion, 1)
   assert.equal(workspace.workspaceId, 'ws-test')

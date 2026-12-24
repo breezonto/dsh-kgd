@@ -12,7 +12,7 @@
  *
  * This entry owns the React views, the per-workspace store, and the only
  * dynamic `import()` call in the bundle: Tiptap v3 from pinned esm.sh URLs.
- * Each entity is a Markdown file in the configured working directory; the
+ * Each entity is a Markdown file in the Plaza workspace; the
  * Host `/api/kgd` route reads/writes/deletes those files. Each document is a
  * Plaza Card (`CD` id in frontmatter), registers with `plaza.shared`, and uses
  * Plaza's shared palette on Ctrl+Enter. The Markdown body round-trips through
@@ -223,7 +223,8 @@ window.__ModuleLoader__.load({
       for (const doc of docs) documents[doc.id] = doc
       const order = []
       const seen = new Set()
-      const recordOrder = Array.isArray(record?.documentOrder) ? record.documentOrder : []
+      const sameWorkspace = typeof record?.workspaceId === 'string' && record.workspaceId === directory
+      const recordOrder = sameWorkspace && Array.isArray(record?.documentOrder) ? record.documentOrder : []
       for (const id of recordOrder) {
         if (typeof id === 'string' && documents[id] !== undefined && !seen.has(id)) {
           seen.add(id)
@@ -237,7 +238,6 @@ window.__ModuleLoader__.load({
       return {
         schemaVersion: 2,
         workspaceId: directory,
-        workingDirectory: directory,
         documents,
         documentOrder: order,
         activeDocumentId: recordActive ?? order[0] ?? null,
@@ -417,19 +417,19 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Connect to the workspace store backed by the working directory's
+     * Connect to the workspace store backed by the Plaza workspace's
      * Markdown files. The canvas attaches the file persister; the editor panel
      * only reads the same store. The store keeps the active tab and tab order
      * in the Plaza record and writes document content to the files.
      */
-    function useWorkspaceConnection({ record, status, domain, plaza, onChange, persist = true }) {
+    function useWorkspaceConnection({ workspace: plazaWorkspace, record, status, domain, plaza, onChange, persist = true }) {
       const [loaded, setLoaded] = useState(null)
       const [error, setError] = useState(null)
       const [tick, setTick] = useState(0)
       const onChangeRef = useRef(onChange)
       onChangeRef.current = onChange
-      const requestedDirectory = typeof record?.workingDirectory === 'string' && record.workingDirectory !== ''
-        ? record.workingDirectory
+      const requestedDirectory = typeof plazaWorkspace === 'string' && plazaWorkspace.trim() !== ''
+        ? plazaWorkspace.trim()
         : null
       const requestedDirectoryRef = useRef(requestedDirectory)
       requestedDirectoryRef.current = requestedDirectory
@@ -440,6 +440,7 @@ window.__ModuleLoader__.load({
         if (domain === null || status !== 'ready') return undefined
         let cancelled = false
         setError(null)
+        setLoaded(null)
         ensureFileWorkspace(domain, requestedDirectory, record, plaza).then((result) => {
           if (cancelled) return
           setLoaded((current) => (
@@ -493,9 +494,6 @@ window.__ModuleLoader__.load({
     const en = {
       viewLabel: 'Ontology Documents',
       documents: 'Documents',
-      workingDirectory: 'Working directory',
-      workingDirectoryPlaceholder: '/absolute/path/to/documents',
-      apply: 'Apply',
       openOrCreateDocument: 'Open or create a document',
       newDocument: 'New document',
       newDocumentPlaceholder: 'New document file name',
@@ -506,7 +504,7 @@ window.__ModuleLoader__.load({
       close: 'Close',
       filterFiles: 'Filter files…',
       clearFilter: 'Clear filter',
-      noFiles: 'No Markdown files in this working directory.',
+      noFiles: 'No Markdown files in the Plaza workspace.',
       noMatches: 'No files match this filter.',
       fileOpenTag: 'Open',
       noDocuments: 'No open documents. Use + to open or create a document.',
@@ -515,7 +513,7 @@ window.__ModuleLoader__.load({
       loadingWorkspace: 'Preparing documents…',
       loadingEditor: 'Loading Tiptap editor…',
       loadError: 'Could not load the document model',
-      workspaceError: 'Could not load the working directory',
+      workspaceError: 'Could not load the Plaza workspace',
       editorLoadError: 'Could not load the Tiptap editor',
       recordError: 'Could not load this tab’s document workspace.',
       retry: 'Retry',
@@ -810,9 +808,6 @@ window.__ModuleLoader__.load({
       .dsw-kgd-panel { padding: 2px 0 20px; font-size: calc(12.5px * var(--dsw-plaza-font-scale, 1)); line-height: 1.55;
         color: var(--dsw-alias-label-primary); }
       .dsw-kgd-panel-section { margin-bottom: 16px; }
-      .dsw-kgd-dirrow { display: flex; align-items: center; gap: 6px; }
-      .dsw-kgd-dirrow .dsw-kgd-input { flex: 1; min-width: 0; width: auto; }
-      .dsw-kgd-dirrow .dsw-kgd-dir-apply { width: auto; white-space: nowrap; flex: none; }
       .dsw-kgd-panel-heading { margin-bottom: 6px; font-size: calc(10.5px * var(--dsw-plaza-font-scale, 1)); font-weight: 600;
         letter-spacing: 0.06em; text-transform: uppercase; color: var(--dsw-alias-label-secondary); }
       .dsw-kgd-section-toggle { appearance: none; -webkit-appearance: none; display: flex; align-items: center;
@@ -1439,9 +1434,10 @@ window.__ModuleLoader__.load({
     // ---------------------------------------------------------------------
     // Canvas
     // ---------------------------------------------------------------------
-    function DocumentCanvas({ record, status, onChange, registerPanelInset, plaza, tabId }) {
+    function DocumentCanvas({ record, status, onChange, registerPanelInset, plaza, tabId, workspace: plazaWorkspace }) {
       const { domain, error, retry } = useDomain()
-      const { store, workspace, db, loading: workspaceLoading, error: workspaceError, retry: retryWorkspace } = useWorkspaceConnection({
+      const { store, workspace, db, directory, loading: workspaceLoading, error: workspaceError, retry: retryWorkspace } = useWorkspaceConnection({
+        workspace: plazaWorkspace,
         record,
         status,
         domain,
@@ -1756,7 +1752,7 @@ window.__ModuleLoader__.load({
         notice !== null ? h('div', { className: 'dsw-kgd-toast', role: 'status' }, notice) : null,
         explorerOpen
           ? h(DocumentExplorer, {
-              directory: workspace.workingDirectory ?? '',
+              directory: directory ?? '',
               files: allFiles,
               openIds: new Set(docs.map((doc) => doc.id)),
               activeId: workspace.activeDocumentId,
@@ -1819,9 +1815,10 @@ window.__ModuleLoader__.load({
       })
     }
 
-    function DocumentEditorPanel({ record, status, onChange, plaza }) {
+    function DocumentEditorPanel({ record, status, onChange, plaza, workspace: plazaWorkspace }) {
       const { domain, error, retry } = useDomain()
-      const { store, workspace, db, directory, loading: workspaceLoading, error: workspaceError, retry: retryWorkspace } = useWorkspaceConnection({
+      const { store, workspace, db, loading: workspaceLoading, error: workspaceError, retry: retryWorkspace } = useWorkspaceConnection({
+        workspace: plazaWorkspace,
         record,
         status,
         domain,
@@ -1831,18 +1828,6 @@ window.__ModuleLoader__.load({
       })
       const [confirmDelete, setConfirmDelete] = useState(false)
       const [copyState, setCopyState] = useState('idle')
-      const [dirDraft, setDirDraft] = useState('')
-      const currentDirectory = directory
-        ?? (typeof record?.workingDirectory === 'string' ? record.workingDirectory : '')
-
-      useEffect(() => {
-        setDirDraft(currentDirectory)
-      }, [currentDirectory])
-      const applyDirectory = () => {
-        const next = dirDraft.trim()
-        if (next === '' || next === currentDirectory) return
-        onChange({ workingDirectory: next, documentOrder: [], activeDocumentId: null })
-      }
 
       const relationships = useMemo(() => {
         if (domain === null || workspace === null) {
@@ -1863,30 +1848,6 @@ window.__ModuleLoader__.load({
         return () => clearTimeout(timer)
       }, [copyState])
 
-      const workingDirectorySection = h('div', { className: 'dsw-kgd-panel-section' },
-        h('div', { className: 'dsw-kgd-panel-heading' }, en.workingDirectory),
-        h('div', { className: 'dsw-kgd-dirrow' },
-          h('input', {
-            type: 'text',
-            className: 'dsw-kgd-input',
-            value: dirDraft,
-            placeholder: en.workingDirectoryPlaceholder,
-            'aria-label': en.workingDirectory,
-            spellCheck: false,
-            onChange: (event) => setDirDraft(event.target.value),
-            onKeyDown: (event) => {
-              if (event.key !== 'Enter') return
-              event.preventDefault()
-              applyDirectory()
-            },
-          }),
-          h('button', {
-            type: 'button',
-            className: 'dsw-kgd-button dsw-kgd-dir-apply',
-            disabled: dirDraft.trim() === '' || dirDraft.trim() === currentDirectory,
-            onClick: applyDirectory,
-          }, en.apply)))
-
       if (error !== null) {
         return h('div', { className: 'dsw-kgd-panel' },
           h('div', { className: 'dsw-kgd-note dsw-kgd-inline-error' }, `${en.loadError}: ${errorText(error)}`),
@@ -1900,7 +1861,6 @@ window.__ModuleLoader__.load({
       }
       if (workspaceError !== null) {
         return h('div', { className: 'dsw-kgd-panel' },
-          workingDirectorySection,
           h('div', { className: 'dsw-kgd-note dsw-kgd-inline-error' }, `${en.workspaceError}: ${errorText(workspaceError)}`),
           h('div', { style: { marginTop: '6px' } },
             h('button', { type: 'button', className: 'dsw-kgd-button', onClick: retryWorkspace }, en.retry)))
@@ -1912,7 +1872,6 @@ window.__ModuleLoader__.load({
       const doc = workspace.documents[activeId] ?? null
       if (doc === null) {
         return h('div', { className: 'dsw-kgd-panel' },
-          workingDirectorySection,
           h('div', { className: 'dsw-kgd-note' }, en.noActiveDocument))
       }
 
@@ -1989,7 +1948,6 @@ window.__ModuleLoader__.load({
           h('label', { className: 'dsw-kgd-label' }, en.title),
           h(DocumentTitleField, { key: doc.id, value: doc.title, onCommit: commitTitle }),
           h('div', { style: { height: '8px' } }),
-          workingDirectorySection,
           h('div', { className: 'dsw-kgd-info-row' },
             h('span', { className: 'dsw-kgd-info-key' }, en.file),
             h('span', { className: 'dsw-kgd-info-value dsw-kgd-mono' }, domain.documents.documentFileName(doc))),

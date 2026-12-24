@@ -9,22 +9,20 @@
  *
  * The editor itself is the Client module in `src/client.js`; the ontology
  * classes are the pure chunk `src/client.graph.js`. Document entities live as
- * Markdown files in the configured working directory.
+ * Markdown files in the Plaza workspace.
  */
 
 import { mkdir, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { basename, isAbsolute, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
-import { fileURLToPath } from 'node:url'
 
 export const inject = ['plaza', 'webServer']
 
 const PROVIDER_ID = 'kgd'
 const PROVIDER_LABEL = 'Ontology Documents'
-const PROVIDER_DESCRIPTION = 'Edit Markdown documents describing graph entities with Tiptap from a working directory of Markdown files; each document is a Card and Ctrl+Enter opens Plaza shared entity/Card search; document references create relationships.'
+const PROVIDER_DESCRIPTION = 'Edit Markdown documents describing graph entities with Tiptap from the Plaza workspace; each document is a Card and Ctrl+Enter opens Plaza shared entity/Card search; document references create relationships.'
 const MAX_BODY_CHARS = 4000
 const API_PREFIX = '/api/kgd'
-const DEFAULT_WORKING_DIRECTORY = join(dirname(fileURLToPath(import.meta.url)), 'documents')
 const FILE_NAME_RE = /^[A-Za-z0-9_][A-Za-z0-9 ._-]*\.md$/
 
 function json(res, status, body) {
@@ -65,10 +63,18 @@ function expandHome(value) {
   return value
 }
 
-function resolveWorkingDirectory(input) {
-  if (typeof input !== 'string' || input.trim() === '') return DEFAULT_WORKING_DIRECTORY
+async function resolveWorkingDirectory(input, plaza) {
+  if (typeof input !== 'string' || input.trim() === '') {
+    const workspace = typeof plaza?.getWorkspace === 'function' ? await plaza.getWorkspace() : null
+    if (typeof workspace !== 'string' || workspace.trim() === '') {
+      throw new Error('Plaza workspace is not configured')
+    }
+    const expandedWorkspace = expandHome(workspace.trim())
+    if (!isAbsolute(expandedWorkspace)) throw new Error('Plaza workspace must be an absolute path')
+    return resolve(expandedWorkspace)
+  }
   const expanded = expandHome(input.trim())
-  if (!isAbsolute(expanded)) throw new Error('working directory must be an absolute path')
+  if (!isAbsolute(expanded)) throw new Error('Plaza workspace must be an absolute path')
   return resolve(expanded)
 }
 
@@ -113,7 +119,7 @@ async function deleteMarkdownFile(directory, name) {
   return fileName
 }
 
-function route() {
+function route(plaza) {
   return {
     kind: 'prefix',
     path: API_PREFIX,
@@ -126,22 +132,22 @@ function route() {
 
         if (method === 'GET' && segments.length === 1 && segments[0] === 'directory') {
           const requested = url.searchParams.get('path')
-          const directory = resolveWorkingDirectory(requested ?? undefined)
+          const directory = await resolveWorkingDirectory(requested ?? undefined, plaza)
           const files = await listMarkdownFiles(directory)
-          json(res, 200, { directory, defaultDirectory: DEFAULT_WORKING_DIRECTORY, files })
+          json(res, 200, { directory, files })
           return
         }
 
         if (method === 'PUT' && segments.length === 1 && segments[0] === 'file') {
           const body = JSON.parse((await readBody(req)) || '{}')
-          const directory = resolveWorkingDirectory(body?.directory)
+          const directory = await resolveWorkingDirectory(body?.directory, plaza)
           const name = await writeMarkdownFile(directory, body?.name, body?.content)
           json(res, 200, { ok: true, name })
           return
         }
 
         if (method === 'DELETE' && segments.length === 1 && segments[0] === 'file') {
-          const directory = resolveWorkingDirectory(url.searchParams.get('directory') ?? undefined)
+          const directory = await resolveWorkingDirectory(url.searchParams.get('directory') ?? undefined, plaza)
           const name = await deleteMarkdownFile(directory, url.searchParams.get('name') ?? '')
           json(res, 200, { ok: true, name })
           return
@@ -254,5 +260,5 @@ export function apply(ctx) {
     transform: kgdTransform,
   })
   ctx.effect(() => dispose, 'kgd: plaza provider')
-  ctx.effect(() => ctx.webServer.register(route()), 'kgd: http route')
+  ctx.effect(() => ctx.webServer.register(route(ctx.plaza)), 'kgd: http route')
 }

@@ -122,6 +122,46 @@ test('Host file API lists, writes, and deletes Markdown files', async () => {
   }
 })
 
+test('Host file API uses the Plaza workspace when no directory is supplied', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'kgd-workspace-'))
+  let route = null
+  const ctx = {
+    plaza: {
+      registerProvider: () => () => {},
+      async getWorkspace() { return directory },
+    },
+    webServer: {
+      register(nextRoute) {
+        route = nextRoute
+        return () => {}
+      },
+    },
+    effect(fn) { fn() },
+  }
+  apply(ctx)
+  assert.ok(route !== null)
+
+  const request = Readable.from([])
+  request.method = 'GET'
+  request.url = '/api/kgd/directory'
+  const response = {
+    status: 0,
+    body: '',
+    writeHead(status) { this.status = status },
+    end(chunk) { this.body += chunk ?? '' },
+    destroy() {},
+  }
+  try {
+    await route.handler(request, response)
+    assert.equal(response.status, 200)
+    const body = JSON.parse(response.body)
+    assert.equal(body.directory, directory)
+    assert.deepEqual(body.files, [])
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
 test('Client entry registers the kgd canvas/editor provider into Plaza', () => {
   const registration = loadChunkRegistration(join(new URL('../src', import.meta.url).pathname, 'client.js'))
   const fakeReact = {

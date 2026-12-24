@@ -4,8 +4,8 @@ File-backed Markdown documents with Ontology classes for
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) via
 [dsh-plaza](../dsh-plaza/README.md).
 
-Adds an **Ontology Documents** data view to Plaza that edits a working
-directory of Markdown files. Each file is one entity document with optional
+Adds an **Ontology Documents** data view to Plaza that edits Markdown files in
+the Plaza workspace. Each file is one entity document with optional
 frontmatter metadata; every document is also a Plaza **Card** with a `CD` id in
 its frontmatter. The body is edited with
 [Tiptap](https://tiptap.dev) and stored as Markdown. Press **Ctrl+Enter** in a
@@ -23,11 +23,10 @@ current behavior and the unanswered questions are recorded in
   - a **top row above the editor** with open-document tabs (filename only,
     like Plaza's tabs: drag to reorder, `×` to close). A **+** button at the
     right end of the tab row opens a chat-session-style **workspace file
-    explorer** for the working directory, where an existing `.md` file can be
+    explorer** for the Plaza workspace, where an existing `.md` file can be
     opened or a new document created;
   - a **selection toolbar** that pops up near selected text in the editor
     (heading selector, B/I/U/S, lists, quote, code, undo/redo);
-  - a **Working directory** path field in the right-side panel;
   - a **Tiptap Markdown editor** in the main area;
   - **Plaza's shared search palette**, opened with **Ctrl+Enter** (or
     Meta+Enter on macOS). It searches entities and Cards registered by all
@@ -43,10 +42,12 @@ current behavior and the unanswered questions are recorded in
   Font size setting.
 - **Built-in ontology classes** (`src/client.graph.js`) with class hierarchy
   and ranked search. Entities are derived from the Markdown files in the
-  working directory (their frontmatter supplies label, IRI, aliases, classes,
+  Plaza workspace (their frontmatter supplies label, IRI, aliases, classes,
   and description).
-- **Default working-directory files** in `documents/`: the former mock entities
-  (Knowledge graph, Ontology, Ada Lovelace, …) are now 14 Markdown files.
+- **Plaza-level workspace:** KGD no longer has a working-directory setting. It
+  inherits the workspace from Plaza settings and uses its root as the documents
+  workspace. The sample workspace contains the former mock entities
+  (Knowledge graph, Ontology, Ada Lovelace, …) as 14 Markdown files.
 - **Relationships from document references.** Each document has one entity;
   a `dsh-doc://` link to another document is a directed relationship
   (`from -> to`). Multiple mentions collapse to one relationship. Self
@@ -60,10 +61,10 @@ current behavior and the unanswered questions are recorded in
   classes in `plaza.shared`; other views can search them, and KGD can search
   Cards/entities registered by KGV and Workbench.
 - **File persistence.** Create, read, update, and delete operate on `.md` files
-  in the working directory through the Host `/api/kgd` route. Edits are saved
-  automatically (debounced); open tabs, tab order, active file, and the
-  working directory are kept in Plaza's per-tab record. Closing a tab leaves
-  its file in the working directory; deletion is in the right panel.
+  in the Plaza workspace through the Host `/api/kgd` route. Edits are saved
+  automatically (debounced); open tabs, tab order, and active file are kept in
+  Plaza's per-tab record. Closing a tab leaves its file in the workspace;
+  deletion is in the right panel.
 - A Host-side Plaza provider with a `transform(data) -> corpora` summary for
   agent integrations, plus the `/api/kgd` file API.
 
@@ -72,10 +73,11 @@ current behavior and the unanswered questions are recorded in
 1. Install **dsh-plaza** and enable it.
 2. Install this bundle (`@local/dsh-kgd`) from this directory.
 3. Open Plaza and choose **+ → Ontology Documents**.
-4. A new tab uses the default working directory (`documents/`), which ships
-   the 14 former mock entities as Markdown files. Click **+** at the right end
-   of the tab row to open the workspace file explorer. It shows the working
-   directory's path, a filter field, and the `.md` files as a tree-style list;
+4. A new tab uses the workspace configured in **Plaza settings**, which in the
+   sample workspace contains the 14 former mock entities as Markdown files.
+   Click **+** at the right end of the tab row to open the workspace file
+   explorer. It shows the workspace path, a filter field, and the `.md` files
+   as a tree-style list;
    click a file to open it as a tab. Click **New document** in the explorer
    header, enter a name, and press **Create** (or Enter) to create and open a
    new file. Drag a tab left/right to reorder it; click its `×` to close the
@@ -85,8 +87,8 @@ current behavior and the unanswered questions are recorded in
    **↑/↓**, **Enter**, and **Esc**; filter with **All / Entities / Cards /
    Classes**. Results include KGD document Cards, KGV entities/classes, and
    Workbench Cards.
-6. Open the right-side editor panel to change the **Working directory**, see
-   the Card data (Markdown source), the collapsible **Metadata** section, and
+6. Open the right-side editor panel to see the Card data (Markdown source), the
+   collapsible **Metadata** section, and
    the collapsible **Relationships & properties** section (references,
    backlinks, Card relationships, workspace/graph stats). Collapse the panel
    with Plaza's header editor toggle or reopen it from the collapsed
@@ -96,7 +98,7 @@ current behavior and the unanswered questions are recorded in
 
 ## Document and reference model
 
-Each entity document is one Markdown file `<id>.md` in the working directory:
+Each entity document is one Markdown file `<id>.md` in the Plaza workspace:
 
 ```md
 ---
@@ -127,16 +129,15 @@ workspace:
 ```js
 {
   schemaVersion: 2,
-  workspaceId: "/abs/path/to/documents",
-  workingDirectory: "/abs/path/to/documents",
+  workspaceId: "/abs/path/to/plaza-example-workspace",
   documents: { "knowledge-graph": { /* parsed file */ } },
   documentOrder: ["knowledge-graph", "ontology", "…"],
   activeDocumentId: "knowledge-graph"
 }
 ```
 
-`documentOrder` lists the **open tabs**; `documents` mirrors all files in the
-working directory so search, references, and the Host transform see closed
+`documentOrder` lists the **open tabs**; `documents` mirrors all Markdown files
+in the workspace so search, references, and the Host transform see closed
 files too. The Markdown files are the source of truth.
 
 Reference syntax in the Markdown body:
@@ -159,7 +160,7 @@ The built-in ontology classes live in `src/client.graph.js`:
   `Document`, `Concept`, `Process` with `superClassId` links;
 - class hierarchy resolution and ranked, case-insensitive search over labels,
   aliases, ids, IRIs, class labels, superclasses, and descriptions;
-- **entities are not hard-coded**: they are built from the working directory's
+- **entities are not hard-coded**: they are built from the Plaza workspace's
   Markdown files (frontmatter supplies label, IRI, aliases, classes, and
   description).
 
@@ -182,8 +183,7 @@ uses `getEntity`, `entityClasses`, `stats`, and `search`.
 - DeepSeek Harness `0.3.0-rc.2` (declared as `^0.3.0-rc.2`).
 - The `dsh-plaza` plugin installed and enabled.
 - The Web GUI.
-- Host filesystem access to the configured working directory (the default is
-  this plugin's `documents/` directory).
+- Host filesystem access to the workspace configured in Plaza settings.
 - Browser internet access to load Tiptap v3 from esm.sh
   (`@tiptap/core`, `@tiptap/starter-kit`, `@tiptap/markdown` at `3.35.3`).
 - No runtime build step; the plugin is plain ESM browser chunks plus the Host
@@ -209,6 +209,9 @@ API, and the Client provider registration. Browser/Tiptap rendering is not
 covered by the Node harness; see
 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
 
+The document tests read Markdown files from `PLAZA_WORKSPACE` when set, and
+otherwise from `../../assets/plaza-example-workspace`.
+
 ## Documentation
 
 - [`AGENTS.md`](AGENTS.md) — shared context and hard-won DSH constraints.
@@ -229,12 +232,13 @@ covered by the Node harness; see
 - [`docs/requirements/REQ-22.md`](docs/requirements/REQ-22.md) — follow Plaza's font-size setting.
 - [`docs/requirements/REQ-23.md`](docs/requirements/REQ-23.md) — Card identity, shared context/search, and right-panel layout.
 - [`docs/requirements/REQ-24.md`](docs/requirements/REQ-24.md) — chat-session-style workspace file explorer from the tab-row + button.
+- [`docs/requirements/REQ-25.md`](docs/requirements/REQ-25.md) — inherit the Plaza workspace; remove KGD's own working directory.
 
 ## Known limitations
 
 - Ontology **classes** are still built-in in `src/client.graph.js`; entities are
   file-backed. There is no live SPARQL endpoint.
-- The working directory is enumerated as flat `.md` files (no recursive
+- The Plaza workspace is enumerated as flat `.md` files (no recursive
   subdirectories). External file edits are picked up after reloading the Plaza
   page.
 - Frontmatter values are expected to be JSON literals for unambiguous parsing.
