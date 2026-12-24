@@ -10,6 +10,7 @@
 | Area | Current behaviour |
 |---|---|
 | Editor | Tiptap Markdown editor in the main area; formatting toolbar pops up near selected text; Tiptap/ProseMirror modules load once from pinned esm.sh ESM URLs. |
+| Saving | Editing updates the shared in-memory workspace and marks the tab unsaved (dot); Ctrl+S/Cmd+S writes the active document's Markdown file and clears the marker. There is no background autosave. Tab open/close/reorder updates Plaza's tab record; creating/deleting documents writes/deletes their files immediately (REQ-27). |
 | Documents | One `<id>.md` file per entity in the Plaza workspace; frontmatter carries entity metadata and the Markdown body is edited. Each document is also a Plaza Card with a `CD` id. |
 | Open tabs | `documentOrder` lists open tabs; **×** closes a tab and keeps its file; right-panel **Delete document** is the only file deletion. |
 | Document explorer | **+** at the right end of the tab row opens the chat-session-style workspace file explorer: filter, open marker, and inline new-document creation. |

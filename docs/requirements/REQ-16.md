@@ -27,8 +27,10 @@ file API.
 
 ## Design notes / constraints
 
-- The canvas connection attaches the persister and writes changed/deleted files
-  and the Plaza tab record; the right-side editor panel uses `persist: false`.
+- The canvas owns Ctrl+S file saves and explicit create/delete writes; the
+  right-side editor panel uses `persist: false` and shares the same store.
+- Tab order/active changes and successful saves update the Plaza tab record;
+  content edits alone do not write files (REQ-27).
 - The workspace record keeps `documentOrder`, `activeDocumentId`, and
   `workspaceId`; the last value tells KGD whether saved tab order belongs to
   the current workspace.

@@ -63,10 +63,12 @@ current behavior and the unanswered questions are recorded in
   classes in `plaza.shared`; other views can search them, and KGD can search
   Cards/entities registered by KGV and Workbench.
 - **File persistence.** Create, read, update, and delete operate on `.md` files
-  in the Plaza workspace through the Host `/api/kgd` route. Edits are saved
-  automatically (debounced); open tabs, tab order, and active file are kept in
-  Plaza's per-tab record. Closing a tab leaves its file in the workspace;
-  deletion is in the right panel.
+  in the Plaza workspace through the Host `/api/kgd` route. Editing updates the
+  in-memory workspace and marks the tab unsaved; **Ctrl+S** (Cmd+S on macOS)
+  writes the active document to its `.md` file. There is no background
+  autosave. Open tabs, tab order, and active file are kept in Plaza's per-tab
+  record; closing a tab leaves its file in the workspace, and deletion is in
+  the right panel.
 - A Host-side Plaza provider with a `transform(data) -> corpora` summary for
   agent integrations, plus the `/api/kgd` file API.
 
@@ -85,17 +87,19 @@ current behavior and the unanswered questions are recorded in
    new file. Drag a tab left/right to reorder it; click its `×` to close the
    tab while keeping its file. Delete a file from the right-side panel. Select
    text in the editor to pop up the formatting toolbar.
-5. In the editor, press **Ctrl+Enter** to open Plaza's shared search. Use
+5. Edit the document and press **Ctrl+S** (Cmd+S on macOS) to write it to its
+   Markdown file. Unsaved tabs show a dot.
+6. In the editor, press **Ctrl+Enter** to open Plaza's shared search. Use
    **↑/↓**, **Enter**, and **Esc**; filter with **All / Entities / Cards /
    Classes**. Results include KGD document Cards, KGV entities/classes, and
    Workbench Cards.
-6. Open the right-side editor panel to see the Card data (Markdown source), the
+7. Open the right-side editor panel to see the Card data (Markdown source), the
    collapsible **Metadata** section, and
    the collapsible **Relationships & properties** section (references,
    backlinks, Card relationships, workspace/graph stats). Collapse the panel
    with Plaza's header editor toggle or reopen it from the collapsed
    right-edge **Editor** rail, or use Plaza's header panel toggle.
-7. Click a `dsh-doc://` link inside a document to open its file. A link to a
+8. Click a `dsh-doc://` link inside a document to open its file. A link to a
    missing file is reported as missing.
 
 ## Document and reference model
@@ -235,6 +239,7 @@ otherwise from `../../assets/plaza-example-workspace`.
 - [`docs/requirements/REQ-24.md`](docs/requirements/REQ-24.md) — chat-session-style workspace file explorer from the tab-row + button.
 - [`docs/requirements/REQ-25.md`](docs/requirements/REQ-25.md) — inherit the Plaza workspace; remove KGD's own working directory.
 - [`docs/requirements/REQ-26.md`](docs/requirements/REQ-26.md) — document editing region centers beside and follows the Plaza right panel.
+- [`docs/requirements/REQ-27.md`](docs/requirements/REQ-27.md) — manual Ctrl+S saving instead of autosave.
 
 ## Known limitations
 
@@ -243,6 +248,8 @@ otherwise from `../../assets/plaza-example-workspace`.
 - The Plaza workspace is enumerated as flat `.md` files (no recursive
   subdirectories). External file edits are picked up after reloading the Plaza
   page.
+- There is no unsaved-changes prompt when closing a tab or reloading; unsaved
+  edits stay only in the browser session and are discarded on reload.
 - Frontmatter values are expected to be JSON literals for unambiguous parsing.
 - There is no class document, class hierarchy editor, or validation of
   ontology-level constraints yet; that is the subject of REQ-5.

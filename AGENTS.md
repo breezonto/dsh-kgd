@@ -40,14 +40,19 @@ opens the workspace file explorer described below.
    across versions and raised `Adding different instances of a keyed plugin
    (plugin$)`. `client.editor.js` receives the classes and stays
    pure/testable. Do not add a runtime bundler or npm React dependency.
-6. **One workspace store is shared by canvas and editor, but only the
-   canvas persists it.** Plaza renders the canvas and the right-side editor as
-   siblings. They connect to the same module-level store keyed by the Plaza
-   workspace; changes are debounced (350 ms) and flushed on unmount via
-   `store.attachPersist`. The canvas attaches the persister (writes/deletes
-   changed Markdown files and updates the Plaza tab record); the right-side
-   editor panel must pass `persist: false`. Otherwise duplicate file writes
-   and stale-tab record writes can occur.
+6. **One workspace store is shared by canvas and editor, but file writes are
+   manual.** Plaza renders the canvas and the right-side editor as siblings.
+   They connect to the same module-level store keyed by the Plaza workspace.
+   Edits update the store and mark the affected document dirty (a dot on its
+   tab); only **Ctrl+S** / **Cmd+S** writes the active document's Markdown file
+   through `/api/kgd`. Do not reintroduce the old 350 ms debounce, pagehide or
+   visibility flush, or unmount autosave. Tab open/close/reorder and
+   active-tab changes persist the Plaza tab record without touching files;
+   explorer document creation, right-panel deletion, and the missing-cardId
+   migration are explicit file operations that write/delete immediately. The
+   canvas owns the save shortcut and its saved/error toast; the right-side
+   editor panel still passes `persist: false` so only the canvas sends the
+   initial record sync.
 7. **Reference semantics are protocol-based.** `dsh-doc://<entity-id>` links
    are document references and create relationships; `dsh-class://<class-id>`
    links are class labels and do not. Code fences and inline code are ignored
@@ -158,11 +163,15 @@ opens the workspace file explorer described below.
   `test/entry.test.mjs` where needed.
 - **Change ontology classes:** edit `MOCK_CLASSES` in `src/client.graph.js`
   and update `test/graph.test.mjs`.
-- **Change document persistence:** keep `persist: true` only on the canvas
-  connection. The right-side editor panel updates the shared store and relies
-  on the canvas persister (file diff writes/deletes + Plaza tab record). Tab
-  close uses `closeDocument` (drop from `documentOrder` only); actual file
-  deletion uses `deleteDocument`.
+- **Change document persistence:** content edits update the shared store and
+  dirty state; the canvas's Ctrl+S handler writes the active document with
+  `writeWorkspaceDocument` and calls `store.markSaved`. Structural operations
+  use `writeWorkspaceDocument`/`deleteWorkspaceDocument` immediately and
+  persist the Plaza tab record through `onChange`; tab open/close/reorder only
+  persist that record. Tab close uses `closeDocument` (drop from
+  `documentOrder` only); actual file deletion uses `deleteDocument`. Keep
+  `persist: true` on the canvas connection and `persist: false` on the editor
+  panel so there is one initial record sync.
 - **Change the file API:** edit the `/api/kgd` route/helpers in `index.js` and
   the matching client request helpers in `src/client.js`; keep paths scoped
   and file names flat. Cover it with the Host file API test.

@@ -34,8 +34,10 @@ content in the Markdown body.
 - The right panel shows the title field, entity label, IRI, classes, document
   id, updated timestamp, Markdown source, and workspace/graph stats.
 - Tiptap parses the Markdown body on document open and serializes it with
-  `editor.getMarkdown()` on every update. The workspace is persisted through
-  Plaza's `onChange` with a 350 ms debounce.
+  `editor.getMarkdown()` on every update. Updates go into the shared
+  in-memory workspace; the file is written only on an explicit **Ctrl+S**
+  save (REQ-27). Plaza's `onChange` receives the tab record after saves and
+  structural tab changes.
 - Leaving and re-entering the view restores the workspace, active document,
   titles, and Markdown bodies.
 
@@ -52,9 +54,10 @@ content in the Markdown body.
 - A document's entity binding is not edited in the UI (a document is created
   for an entity); rebinding would require reassigning its id and references.
 - Plaza renders the canvas and the right editor as siblings, so both connect
-  to one module-level store keyed by `workspaceId`. Only the canvas (keyed per
-  tab) attaches the persister; the editor panel shares updates but does not
-  write a tab's record after switching tabs.
+  to one module-level store keyed by `workspaceId`. The canvas owns the
+  Ctrl+S save shortcut and initial tab-record sync; the editor panel shares
+  updates but does not write the tab record. Files are written only by manual
+  saves and explicit structural file operations (REQ-27).
 - A local `KgdRenderBoundary` catches render failures and logs `dsh-kgd:` lines.
 
 ## Acceptance criteria

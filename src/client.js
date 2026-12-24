@@ -186,8 +186,7 @@ window.__ModuleLoader__.load({
     }
 
     const directoryLoads = new Map()
-    const directorySyncedWorkspaces = new Map()
-    const directorySyncChains = new Map()
+    const directoryWriteChains = new Map()
 
     function loadDirectoryRecord(domain, requestedDirectory, plaza) {
       const key = requestedDirectory ?? ''
@@ -252,55 +251,53 @@ window.__ModuleLoader__.load({
       }
       const workspace = buildFileWorkspace(domain, directory, docs, record)
       const store = getWorkspaceStore(directory, workspace)
-      directorySyncedWorkspaces.set(directory, workspace)
       return { store, workspace, directory }
     }
 
-    function syncWorkspaceFiles(domain, directory, next) {
-      const previous = directorySyncedWorkspaces.get(directory) ?? null
-      const previousDocs = previous?.documents ?? {}
-      const nextDocs = next?.documents ?? {}
-      const writes = []
-      const deletes = []
-      for (const [id, doc] of Object.entries(nextDocs)) {
-        const before = previousDocs[id]
-        const changed = before === undefined
-          || before.markdown !== doc.markdown
-          || before.title !== doc.title
-          || before.updatedAt !== doc.updatedAt
-          || JSON.stringify(before.meta ?? null) !== JSON.stringify(doc.meta ?? null)
-        if (changed) {
-          writes.push({
-            name: domain.documents.documentFileName(doc),
-            content: domain.documents.documentFileContent(doc),
-          })
-        }
-      }
-      for (const [id, doc] of Object.entries(previousDocs)) {
-        if (nextDocs[id] === undefined) deletes.push(domain.documents.documentFileName(doc))
-      }
-      directorySyncedWorkspaces.set(directory, next)
-      if (writes.length === 0 && deletes.length === 0) return Promise.resolve()
-      const previousChain = directorySyncChains.get(directory) ?? Promise.resolve()
-      const chain = previousChain.then(async () => {
-        for (const file of writes) {
-          await kgdRequest('/file', {
-            method: 'PUT',
-            body: { directory, name: file.name, content: file.content },
-          })
-        }
-        for (const name of deletes) {
-          await kgdRequest(`/file?directory=${encodeURIComponent(directory)}&name=${encodeURIComponent(name)}`, {
-            method: 'DELETE',
-          })
-        }
-      }).catch((error) => {
-        console.error('dsh-kgd: file sync failed', error)
-      }).finally(() => {
-        if (directorySyncChains.get(directory) === chain) directorySyncChains.delete(directory)
+    function documentSaveSignature(doc) {
+      if (doc === null || typeof doc !== 'object') return ''
+      return JSON.stringify([
+        doc.id ?? '',
+        doc.title ?? '',
+        doc.markdown ?? '',
+        doc.createdAt ?? '',
+        doc.updatedAt ?? '',
+        doc.meta?.cardId ?? '',
+        doc.meta?.iri ?? '',
+        Array.isArray(doc.meta?.aliases) ? doc.meta.aliases : [],
+        Array.isArray(doc.meta?.classIds) ? doc.meta.classIds : [],
+        doc.meta?.description ?? '',
+      ])
+    }
+
+    function enqueueDirectoryWrite(directory, task) {
+      const previous = directoryWriteChains.get(directory) ?? Promise.resolve()
+      const run = previous.catch(() => undefined).then(task)
+      const tail = run.then(() => undefined, () => undefined)
+      directoryWriteChains.set(directory, tail)
+      void tail.finally(() => {
+        if (directoryWriteChains.get(directory) === tail) directoryWriteChains.delete(directory)
       })
-      directorySyncChains.set(directory, chain)
-      return chain
+      return run
+    }
+
+    /** Write one document's Markdown file into the workspace. */
+    function writeWorkspaceDocument(domain, directory, doc) {
+      const name = domain.documents.documentFileName(doc)
+      const content = domain.documents.documentFileContent(doc)
+      return enqueueDirectoryWrite(directory, () => kgdRequest('/file', {
+        method: 'PUT',
+        body: { directory, name, content },
+      }))
+    }
+
+    /** Delete one document's Markdown file from the workspace. */
+    function deleteWorkspaceDocument(domain, directory, doc) {
+      const name = domain.documents.documentFileName(doc)
+      return enqueueDirectoryWrite(directory, () => kgdRequest(
+        `/file?directory=${encodeURIComponent(directory)}&name=${encodeURIComponent(name)}`,
+        { method: 'DELETE' },
+      ))
     }
 
     // ---------------------------------------------------------------------
@@ -310,63 +307,81 @@ window.__ModuleLoader__.load({
 
     function createWorkspaceStore(workspaceId, initialWorkspace) {
       let current = initialWorkspace
-      let dirty = false
-      let timer = null
-      const persisters = new Set()
       const listeners = new Set()
+      const dirtyListeners = new Set()
+      const savedSignatures = new Map()
+      for (const [id, doc] of Object.entries(initialWorkspace?.documents ?? {})) {
+        savedSignatures.set(id, documentSaveSignature(doc))
+      }
+      let dirtyIds = new Set()
 
       function emit() {
         for (const listener of [...listeners]) listener()
       }
 
-      function flush() {
-        if (timer !== null) {
-          clearTimeout(timer)
-          timer = null
-        }
-        if (persisters.size === 0 || !dirty || current === null) return
-        dirty = false
-        const [persist] = persisters
-        persist(current)
+      function publishDirty(next) {
+        if (next.size === dirtyIds.size && [...next].every((id) => dirtyIds.has(id))) return
+        dirtyIds = next
+        for (const listener of [...dirtyListeners]) listener()
       }
 
-      function schedule(delay = 350) {
-        if (timer !== null) clearTimeout(timer)
-        timer = setTimeout(() => {
-          timer = null
-          flush()
-        }, delay)
+      function updateDirty(previous, next) {
+        const collection = new Set(dirtyIds)
+        const previousDocs = previous?.documents ?? {}
+        const nextDocs = next?.documents ?? {}
+        for (const [id, doc] of Object.entries(nextDocs)) {
+          if (previousDocs[id] === doc) continue
+          if (savedSignatures.get(id) === documentSaveSignature(doc)) collection.delete(id)
+          else collection.add(id)
+        }
+        for (const id of Object.keys(previousDocs)) {
+          if (nextDocs[id] !== undefined) continue
+          collection.delete(id)
+          savedSignatures.delete(id)
+        }
+        publishDirty(collection)
       }
 
       return {
         workspaceId,
         getSnapshot: () => current,
+        getDirtyIds: () => dirtyIds,
         subscribe(listener) {
           listeners.add(listener)
           return () => { listeners.delete(listener) }
+        },
+        subscribeDirty(listener) {
+          dirtyListeners.add(listener)
+          return () => { dirtyListeners.delete(listener) }
         },
         update(updater) {
           if (current === null) return
           const next = typeof updater === 'function' ? updater(current) : updater
           if (next === null || next === undefined || next === current) return
+          const previous = current
           current = next
-          dirty = true
           emit()
-          schedule()
+          updateDirty(previous, next)
         },
-        attachPersist(fn) {
-          persisters.add(fn)
-          if (dirty) schedule(0)
-          return () => {
-            // Persist the final state through the attached persister before
-            // removing it; if another component is still attached, flush() uses
-            // that one and the workspace still ends up in the correct record.
-            flush()
-            persisters.delete(fn)
-            if (persisters.size > 0 && dirty) schedule(0)
+        markSaved(id, doc = current?.documents?.[id]) {
+          if (doc === undefined || doc === null) return
+          const live = current?.documents?.[id]
+          if (live === undefined) return
+          savedSignatures.set(id, documentSaveSignature(doc))
+          const collection = new Set(dirtyIds)
+          if (savedSignatures.get(id) === documentSaveSignature(live)) {
+            collection.delete(id)
+          } else {
+            collection.add(id)
           }
+          publishDirty(collection)
         },
-        flush,
+        markDeleted(id) {
+          savedSignatures.delete(id)
+          const collection = new Set(dirtyIds)
+          collection.delete(id)
+          publishDirty(collection)
+        },
       }
     }
 
@@ -389,6 +404,19 @@ window.__ModuleLoader__.load({
         return store.subscribe(() => setWorkspace(store.getSnapshot()))
       }, [store])
       return workspace
+    }
+
+    function useWorkspaceDirtyIds(store) {
+      const [dirtyIds, setDirtyIds] = useState(() => (store === null ? new Set() : store.getDirtyIds()))
+      useEffect(() => {
+        if (store === null) {
+          setDirtyIds(new Set())
+          return undefined
+        }
+        setDirtyIds(store.getDirtyIds())
+        return store.subscribeDirty(() => setDirtyIds(store.getDirtyIds()))
+      }, [store])
+      return dirtyIds
     }
 
     function useDomain() {
@@ -418,9 +446,8 @@ window.__ModuleLoader__.load({
 
     /**
      * Connect to the workspace store backed by the Plaza workspace's
-     * Markdown files. The canvas attaches the file persister; the editor panel
-     * only reads the same store. The store keeps the active tab and tab order
-     * in the Plaza record and writes document content to the files.
+     * Markdown files. The canvas and the editor panel share the same store;
+     * content is written to files only by explicit saves.
      */
     function useWorkspaceConnection({ workspace: plazaWorkspace, record, status, domain, plaza, onChange, persist = true }) {
       const [loaded, setLoaded] = useState(null)
@@ -431,10 +458,6 @@ window.__ModuleLoader__.load({
       const requestedDirectory = typeof plazaWorkspace === 'string' && plazaWorkspace.trim() !== ''
         ? plazaWorkspace.trim()
         : null
-      const requestedDirectoryRef = useRef(requestedDirectory)
-      requestedDirectoryRef.current = requestedDirectory
-      const loadedRef = useRef(loaded)
-      loadedRef.current = loaded
 
       useEffect(() => {
         if (domain === null || status !== 'ready') return undefined
@@ -456,19 +479,6 @@ window.__ModuleLoader__.load({
         })
         return () => { cancelled = true }
       }, [domain, status, requestedDirectory, tick, plaza])
-
-      useEffect(() => {
-        if (loaded === null || persist !== true || domain === null) return undefined
-        const store = loaded.store
-        const directory = loaded.directory
-        return store.attachPersist((next) => {
-          void syncWorkspaceFiles(domain, directory, next)
-          const currentRequest = requestedDirectoryRef.current
-          const current = currentRequest === directory
-            || (currentRequest === null && loadedRef.current?.directory === directory)
-          if (current) onChangeRef.current?.(next)
-        })
-      }, [loaded, persist, domain])
 
       const workspace = useWorkspaceSnapshot(loaded?.store ?? null)
       const db = useMemo(() => (
@@ -509,6 +519,9 @@ window.__ModuleLoader__.load({
       fileOpenTag: 'Open',
       noDocuments: 'No open documents. Use + to open or create a document.',
       noDocumentSelected: 'No document selected. Use + to open or create a document.',
+      unsavedChanges: 'Unsaved changes',
+      savedNotice: (name) => `Saved ${name}`,
+      saveError: 'Could not save document',
       loadingDomain: 'Loading document model…',
       loadingWorkspace: 'Preparing documents…',
       loadingEditor: 'Loading Tiptap editor…',
@@ -621,6 +634,8 @@ window.__ModuleLoader__.load({
       .dsw-kgd-doc-tab-label:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary);
         outline-offset: 1px; }
       .dsw-kgd-doc-tab-active .dsw-kgd-doc-tab-label { color: var(--dsw-alias-label-primary); }
+      .dsw-kgd-doc-tab-dirty { flex: none; width: 6px; height: 6px; margin: 0 2px;
+        border-radius: 50%; background: var(--dsw-alias-brand-primary); }
       .dsw-kgd-doc-tab-close { appearance: none; -webkit-appearance: none; border: 0;
         background: transparent; color: var(--dsw-alias-label-secondary);
         width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
@@ -1449,10 +1464,55 @@ window.__ModuleLoader__.load({
         plaza,
         onChange,
       })
+      const dirtyIds = useWorkspaceDirtyIds(store)
       const [notice, setNotice] = useState(null)
       const [dragDocId, setDragDocId] = useState(null)
       const [dropHint, setDropHint] = useState(null)
       const [explorerOpen, setExplorerOpen] = useState(false)
+      const saveDocumentRef = useRef(null)
+
+      const saveDocument = async (documentId = null) => {
+        if (domain === null || store === null || directory === null) return false
+        const snapshot = store.getSnapshot()
+        if (snapshot === null) return false
+        const id = typeof documentId === 'string' && documentId !== ''
+          ? documentId
+          : snapshot.activeDocumentId
+        const doc = id === null ? null : (snapshot.documents?.[id] ?? null)
+        if (doc === null) return false
+        try {
+          await writeWorkspaceDocument(domain, directory, doc)
+          store.markSaved(id, doc)
+          onChange?.(store.getSnapshot())
+          setNotice(en.savedNotice(domain.documents.documentFileName(doc)))
+          return true
+        } catch (error) {
+          setNotice(`${en.saveError}: ${errorText(error)}`)
+          return false
+        }
+      }
+      saveDocumentRef.current = saveDocument
+
+      // Ctrl+S (Cmd+S on macOS) saves the active document file. There is no
+      // background autosave: edits stay in the workspace store until this runs.
+      useEffect(() => {
+        const onKeyDown = (event) => {
+          if (event.defaultPrevented || event.repeat || event.isComposing) return
+          if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
+          if (event.key.toLowerCase() !== 's') return
+          event.preventDefault()
+          event.stopPropagation()
+          const active = document.activeElement
+          if (active instanceof HTMLElement && active.closest('.dsw-kgd-panel') !== null
+            && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+            active.blur()
+          }
+          void saveDocumentRef.current?.()
+        }
+        window.addEventListener('keydown', onKeyDown, true)
+        return () => window.removeEventListener('keydown', onKeyDown, true)
+      }, [])
+
       const navObserverRef = useRef(null)
       const navRef = React.useCallback((node) => {
         if (navObserverRef.current !== null) {
@@ -1477,11 +1537,13 @@ window.__ModuleLoader__.load({
       }, [registerPanelInset])
 
       useEffect(() => {
-        if (store === null || workspace === null) return
+        if (store === null || workspace === null || domain === null || directory === null) return
         if (typeof plaza?.cards?.createId !== 'function') return
-        const missing = Object.values(workspace.documents ?? {})
-          .some((doc) => typeof doc?.meta?.cardId !== 'string' || doc.meta.cardId === '')
-        if (!missing) return
+        const missingIds = Object.values(workspace.documents ?? {})
+          .filter((doc) => typeof doc?.meta?.cardId !== 'string' || doc.meta.cardId === '')
+          .map((doc) => doc.id)
+        if (missingIds.length === 0) return
+        const dirtyBefore = store.getDirtyIds()
         store.update((current) => {
           let next = current
           for (const doc of Object.values(current.documents ?? {})) {
@@ -1499,8 +1561,24 @@ window.__ModuleLoader__.load({
           }
           return next
         })
-        store.flush()
-      }, [store, workspace, plaza])
+        const next = store.getSnapshot()
+        const migrated = missingIds
+          .map((id) => next?.documents?.[id])
+          .filter((doc) => doc !== undefined && doc !== null && !dirtyBefore.has(doc.id))
+        if (migrated.length === 0) return
+        void (async () => {
+          for (const doc of migrated) {
+            try {
+              await writeWorkspaceDocument(domain, directory, doc)
+              store.markSaved(doc.id, doc)
+            } catch (error) {
+              setNotice(`${en.saveError}: ${errorText(error)}`)
+              return
+            }
+          }
+          onChange?.(store.getSnapshot())
+        })()
+      }, [store, workspace, plaza, domain, directory, onChange])
 
       useEffect(() => {
         if (plaza === null || plaza === undefined || typeof plaza.shared?.register !== 'function') return undefined
@@ -1526,20 +1604,6 @@ window.__ModuleLoader__.load({
         }, 250)
         return () => clearTimeout(timer)
       }, [plaza, tabId, domain, workspace, db])
-
-      useEffect(() => {
-        if (store === null) return undefined
-        const flush = () => store.flush()
-        const onVisibility = () => {
-          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') flush()
-        }
-        window.addEventListener('pagehide', flush)
-        document.addEventListener('visibilitychange', onVisibility)
-        return () => {
-          window.removeEventListener('pagehide', flush)
-          document.removeEventListener('visibilitychange', onVisibility)
-        }
-      }, [store])
 
       useEffect(() => {
         if (notice === null) return undefined
@@ -1584,17 +1648,17 @@ window.__ModuleLoader__.load({
 
       const selectDocument = (id) => {
         store.update((current) => domain.documents.activateDocument(current, id))
-        store.flush()
+        onChange?.(store.getSnapshot())
       }
       const closeDocumentById = (id) => {
         store.update((current) => domain.documents.closeDocument(current, id))
-        store.flush()
+        onChange?.(store.getSnapshot())
         setDragDocId(null)
         setDropHint(null)
       }
       const reorderDocument = (sourceId, targetId, after) => {
         store.update((current) => domain.documents.reorderDocument(current, sourceId, targetId, after))
-        store.flush()
+        onChange?.(store.getSnapshot())
       }
       const startDocDrag = (event, docId) => {
         if (event.dataTransfer !== null && event.dataTransfer !== undefined) {
@@ -1682,7 +1746,16 @@ window.__ModuleLoader__.load({
           markdown: `# ${id}\n`,
           ...(typeof cardId === 'string' ? { meta: { cardId } } : {}),
         }, nowIso()))
-        store.flush()
+        const next = store.getSnapshot()
+        const created = next?.documents?.[id] ?? null
+        onChange?.(next)
+        if (created !== null && directory !== null) {
+          void writeWorkspaceDocument(domain, directory, created).then(() => {
+            store.markSaved(created.id, created)
+          }).catch((error) => {
+            setNotice(`${en.saveError}: ${errorText(error)}`)
+          })
+        }
         setExplorerOpen(false)
         return null
       }
@@ -1707,6 +1780,8 @@ window.__ModuleLoader__.load({
                   const fileName = domain.documents.documentFileName(doc)
                   const active = workspace.activeDocumentId === doc.id
                   const dragging = dragDocId === doc.id
+                  const dirty = dirtyIds.has(doc.id)
+                  const tabTitle = dirty ? `${fileName} (${en.unsavedChanges})` : fileName
                   const dropSide = dropHint !== null && dropHint.docId === doc.id && !dragging
                     ? (dropHint.after ? 'dsw-kgd-doc-tab-drop-after' : 'dsw-kgd-doc-tab-drop-before')
                     : null
@@ -1724,12 +1799,20 @@ window.__ModuleLoader__.load({
                       role: 'tab',
                       'aria-selected': active ? 'true' : 'false',
                       className: 'dsw-kgd-doc-tab-label',
-                      title: fileName,
+                      title: tabTitle,
+                      'aria-label': tabTitle,
                       draggable: true,
                       onDragStart: (event) => startDocDrag(event, doc.id),
                       onDragEnd: endDocDrag,
                       onClick: () => selectDocument(doc.id),
                     }, fileName),
+                    dirty
+                      ? h('span', {
+                          className: 'dsw-kgd-doc-tab-dirty',
+                          title: en.unsavedChanges,
+                          'aria-hidden': 'true',
+                        })
+                      : null,
                     h('button', {
                       type: 'button',
                       className: 'dsw-kgd-doc-tab-close',
@@ -1822,7 +1905,7 @@ window.__ModuleLoader__.load({
 
     function DocumentEditorPanel({ record, status, onChange, plaza, workspace: plazaWorkspace }) {
       const { domain, error, retry } = useDomain()
-      const { store, workspace, db, loading: workspaceLoading, error: workspaceError, retry: retryWorkspace } = useWorkspaceConnection({
+      const { store, workspace, db, directory, loading: workspaceLoading, error: workspaceError, retry: retryWorkspace } = useWorkspaceConnection({
         workspace: plazaWorkspace,
         record,
         status,
@@ -1892,15 +1975,22 @@ window.__ModuleLoader__.load({
 
       const openRelated = (id) => {
         store.update((current) => domain.documents.activateDocument(current, id))
-        store.flush()
+        onChange?.(store.getSnapshot())
       }
       const commitTitle = (title) => {
         store.update((current) => domain.documents.renameDocument(current, doc.id, title, nowIso()))
-        store.flush()
       }
       const deleteDoc = () => {
+        const target = doc
         store.update((current) => domain.documents.deleteDocument(current, doc.id))
-        store.flush()
+        onChange?.(store.getSnapshot())
+        if (target !== null && directory !== null) {
+          void deleteWorkspaceDocument(domain, directory, target).then(() => {
+            store.markDeleted(target.id)
+          }).catch((error) => {
+            console.error('dsh-kgd: could not delete document file', error)
+          })
+        }
       }
       const copyMarkdown = () => {
         if (typeof navigator === 'undefined' || navigator.clipboard === undefined) {

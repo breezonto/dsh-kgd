@@ -36,10 +36,10 @@ documentFromFile() -> workspace { workspaceId, documents, documentOrder, activeD
    ├─ document.markdown ──► @tiptap/markdown parse ──► Tiptap editor
    │        ▲                                              │
    │        └────────────── editor.getMarkdown() ◄─────────┘
-   │                         │ setDocumentMarkdown
+   │                         │ setDocumentMarkdown (in-memory)
    │                         ▼
-   │                  debounced file diff ──► PUT/DELETE /api/kgd/file
-   │                         └─────────────► Plaza tab record mirror (onChange)
+   │                  Ctrl+S save active file ──► PUT /api/kgd/file
+   │                         └───────────────► Plaza tab record mirror (onChange)
    │
    ├─ document.markdown ──► extractReferences() ──► dsh-doc:// targets
    │                                              └─ buildRelationships()
@@ -151,11 +151,14 @@ Pure configuration helper:
   `editor`.
 - **Workspace store**: module-level `Map` keyed by the Plaza workspace; both
   the canvas and the right-side editor subscribe to the same store. Updates
-  are emitted immediately and persisted with a 350 ms debounce;
-  `attachPersist` flushes on unmount. The canvas is the **only** persister: it
-  computes changed/deleted files, calls the `/api/kgd` file API, and updates
-  the Plaza tab record; the editor panel connects with `persist: false`. The
-  canvas also flushes on `pagehide` and when the page becomes hidden.
+  are emitted immediately and mark changed documents dirty; there is no
+  debounce or unmount/pagehide flush. The canvas owns the **Ctrl+S** save
+  shortcut, which writes the active document with `writeWorkspaceDocument`,
+  marks it saved, and updates the Plaza tab record. Structural operations
+  (document creation, deletion, and missing-cardId migration) write/delete
+  their files immediately; tab open/close/reorder and active-tab changes only
+  update the Plaza tab record. The editor panel connects with `persist: false`
+  for the initial record sync.
 - **Workspace loading**: `useWorkspaceConnection` receives the `workspace` prop
   from Plaza, calls `GET /api/kgd/directory` for it (or lets the Host fall back
   to the Plaza workspace), parses each Markdown file into a document, and
@@ -179,13 +182,16 @@ Pure configuration helper:
   tab bar. The editing scroll region reserves Plaza's
   `--dsw-plaza-editor-overlap` as a right margin and transitions it with the
   panel, keeping the centered document page in the remaining visible space.
+  A dirty tab shows a dot; **Ctrl+S** (Cmd+S on macOS) saves the active
+  document and shows a saved/error toast.
 - **DocumentEditor**: loads Tiptap, constructs the editor with
   `contentType: 'markdown'`, owns the formatting toolbar (a fixed-position
   popup shown near a non-empty selection while the editor is focused), and owns the
   Ctrl+Enter search palette.
-  `getMarkdown()` is sent to the store on each update. Link clicks to
-  `dsh-doc://` are intercepted to open the target document; `dsh-class://`
-  clicks are prevented.
+  `getMarkdown()` is sent to the in-memory store on each update; the file is
+  written only on an explicit Ctrl+S save. Link clicks to `dsh-doc://` are
+  intercepted to open the target document; `dsh-class://` clicks are
+  prevented.
 - **DocumentEditorPanel**: title editing, file name, bound entity metadata
   (label, IRI, classes, document id, updated
   time), References/Backlinks lists, Markdown source/copy, workspace + graph
@@ -205,8 +211,10 @@ Pure configuration helper:
   its live store remains authoritative over the stale record echo.
 - Switching the active file, editing the title, editing Markdown, creating or
   deleting files, reordering tabs, and clicking relationship rows all go
-  through the store. Changed files are written/deleted through `/api/kgd/file`
-  and the latest workspace is mirrored through Plaza's `onChange` → `putTab`.
+  through the store. Content edits stay in memory until **Ctrl+S**; explicit
+  create/delete operations write/delete through `/api/kgd/file`. The latest
+  workspace is mirrored through Plaza's `onChange` → `putTab` on saves,
+  structural file operations, and tab-state changes.
 
 ## Interaction flow: Ctrl+Enter search
 
@@ -221,8 +229,8 @@ Pure configuration helper:
    Card -> `dsh-card://`, KGV entity -> `dsh-entity://`, class ->
    `dsh-class://`.
 5. The editor inserts the adapted link plus a trailing space.
-6. The editor's `onUpdate` serializes the new Markdown and schedules the
-   workspace save.
+6. The editor's `onUpdate` serializes the new Markdown into the in-memory
+   workspace; the file is written on **Ctrl+S**.
 
 ## Constraints
 

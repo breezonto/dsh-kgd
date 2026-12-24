@@ -87,9 +87,10 @@ No browser render test is included. Verify the live view in the Web GUI.
    body change (metadata comes from the file frontmatter and is shown in the
    right panel; the file also has a `CD...` Card ID in frontmatter).
 4. Click **New document** in the explorer header, enter a name, and click
-   **Create**. Confirm a new `<name>.md` appears in the workspace, a tab
-   is added and selected, and editing it saves the frontmatter + body back to
-   the file. Confirm invalid or duplicate names show the inline explorer error.
+   **Create**. Confirm a new `<name>.md` appears in the workspace and a tab
+   is added and selected. Editing marks the tab unsaved; **Ctrl+S** writes the
+   frontmatter + body back to the file. Confirm invalid or duplicate names show
+   the inline explorer error.
    Click the **+** button at the right end of the tab row, choose a closed
    `.md` file from the workspace, and confirm it opens as the selected
    tab. Open files carry the **Open** marker; the active file is highlighted.
@@ -106,19 +107,24 @@ No browser render test is included. Verify the live view in the Web GUI.
 7. Insert a `dsh-class://` class label. It appears as a label but does not add a
    legacy document relationship; confirm it appears in the Card relationships
    list in the panel and the class/ontology note remains visible.
-8. Change the document title. Blur/Enter commits it; the document tab row and
-   right-side metadata panel update, and the file frontmatter's `label` changes.
+8. Change the document title. Blur/Enter commits it in the right-side metadata
+   panel and marks the tab unsaved. Press **Ctrl+S**; the file frontmatter's
+   `label` changes and the tab dot clears.
 9. Drag a document tab left/right to reorder it; reload and confirm the order
    persists. Click a tab's `×` to close it and confirm the file remains in the
    workspace and can be reopened with **+**; the active document moves
    to a neighbor.
 10. Delete a document from the right panel (two-step confirmation). Its `.md`
     file is removed; links to it become unresolved where applicable.
-11. Reload the page and re-enter the tab. Files, edits, tab order, and active
+11. Reload the page and re-enter the tab. Saved files, tab order, and active
     file are restored; external edits to files are read on page reload. The
     workspace comes from Plaza settings, not from KGD.
-12. Edit tab A and switch to tab B within the debounce window. Reload and
-    confirm tab A's file has the final edit and tab B's file was not overwritten.
+12. Edit tab A, wait past any autosave interval, and confirm its file is
+    unchanged. Switch to tab B, edit it, and press **Ctrl+S**; only tab B's
+    file is written. Switch back to tab A, press **Ctrl+S**, and confirm its
+    file now has the edit. There is no debounce, pagehide, or unmount save.
+13. Edit tab A and reload without saving. Confirm the unsaved edit is gone
+    (the file still has its last saved content).
 
 ## Adding or swapping data
 
