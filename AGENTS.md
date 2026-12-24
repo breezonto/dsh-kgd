@@ -9,6 +9,7 @@ registers an **Ontology Documents** data view: a file-backed Tiptap Markdown
 editor for a working directory of Markdown files, with a
 Ctrl+Enter entity/class search context menu and document-reference
 relationships. Each file is one entity document with frontmatter metadata.
+Each document is also a Plaza **Card** (`CD` + numeric id in frontmatter).
 Its filename-only document tabs and a new-file control sit in a row above the
 editor; the formatting toolbar pops up near selected text, and the Working
 directory field is in the right-side editor panel. The tab row shows the
@@ -91,6 +92,21 @@ deleting the file.
     `font-size` and `line-height` in KGD CSS uses
     `calc(<px> * var(--dsw-plaza-font-scale, 1))`. Keep new typography on the
     same variable so Plaza's Appearance → Font size setting affects KGD.
+16. **A document is a Card.** `doc.meta.cardId` is the Plaza-generated `CD...`
+    id, persisted in frontmatter. Missing ids are assigned by the Canvas
+    migration effect through `plaza.cards.createId()`; do not generate ids
+    locally. `documentCard(doc, workspace)` produces the shared Card envelope
+    (`metadata`, `relationships`, `data.markdown`) and
+    `listDocumentCards(workspace)` exposes it for registration.
+17. **KGD does not own the search palette.** The palette lives in Plaza.
+    KGD registers its document Cards and ontology classes with
+    `plaza.shared.register('kgd:<tabId>', ...)` and calls
+    `plaza.search.open({ anchor, onSelect })` from Ctrl+Enter. The KGD adapter
+    decides the link: own document -> `dsh-doc://`, Workbench Card ->
+    `dsh-card://`, KGV entity -> `dsh-entity://`, class -> `dsh-class://`.
+18. **Right-panel section order is fixed:** Card data (Markdown source), then
+    collapsible Metadata, then collapsible Relationships & properties. Keep
+    new fields in one of those sections.
 
 ## Where things live
 
@@ -108,7 +124,7 @@ deleting the file.
 | `documents/` | Default working directory: one `.md` file per former mock entity. |
 | `locale/*.json` | Display metadata (`meta.title` / `meta.description`). |
 | `icon.svg` | Panel icon. |
-| `docs/` | Architecture, development guide, requirements (`REQ-0`, `REQ-1`…`REQ-22`). |
+| `docs/` | Architecture, development guide, requirements (`REQ-0`, `REQ-1`…`REQ-23`). |
 
 ## Extension cheatsheet
 

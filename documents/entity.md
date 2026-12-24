@@ -1,10 +1,13 @@
 ---
 id: "entity"
+cardId: "CD32768097"
 label: "Entity"
 iri: "https://example.org/ontology#entity"
 aliases: ["instance","resource"]
 classes: ["concept"]
 description: "A thing described by a document and linked by relationships."
+createdAt: "2026-12-23T02:16:11.130Z"
+updatedAt: "2026-12-24T00:24:28.862Z"
 ---
 # Entity
 

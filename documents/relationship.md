@@ -1,10 +1,13 @@
 ---
 id: "relationship"
+cardId: "CD24633527"
 label: "Relationship"
 iri: "https://example.org/ontology#relationship"
 aliases: ["edge","link"]
 classes: ["concept"]
 description: "A typed connection from one entity to another."
+createdAt: "2026-12-23T02:16:11.130Z"
+updatedAt: "2026-12-23T02:16:11.130Z"
 ---
 # Relationship
 

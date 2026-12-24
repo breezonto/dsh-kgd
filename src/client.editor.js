@@ -13,7 +13,7 @@ window.__ModuleLoader__.load({
   chunk: 'client.editor.js',
   factory(require) {
     const TIPTAP_VERSION = '3.35.3'
-    const LINK_PROTOCOLS = ['dsh-doc', 'dsh-class']
+    const LINK_PROTOCOLS = ['dsh-doc', 'dsh-class', 'dsh-card', 'dsh-entity']
     const REFERENCE_CLASS = 'dsw-kgd-ref'
 
     function buildExtensions({ StarterKit, Markdown } = {}) {
@@ -47,11 +47,24 @@ window.__ModuleLoader__.load({
     /** ProseMirror content that inserts a reference label at the selection. */
     function referenceInsertion(result) {
       if (result === null || typeof result !== 'object') return []
-      const kind = result.kind === 'class' ? 'class' : 'entity'
+      const kind = result.kind === 'class'
+        ? 'class'
+        : result.kind === 'card'
+          ? 'card'
+          : result.kind === 'entity'
+            ? 'entity'
+            : 'document'
       const id = String(result.id ?? '')
       const label = String(result.label ?? id)
       if (id === '') return []
-      const href = `${kind === 'class' ? 'dsh-class' : 'dsh-doc'}://${encodeURIComponent(id)}`
+      const protocol = kind === 'class'
+        ? 'dsh-class'
+        : kind === 'card'
+          ? 'dsh-card'
+          : kind === 'entity'
+            ? 'dsh-entity'
+            : 'dsh-doc'
+      const href = `${protocol}://${encodeURIComponent(id)}`
       return [
         {
           type: 'text',
@@ -74,6 +87,8 @@ window.__ModuleLoader__.load({
       const text = String(href ?? '')
       if (text.startsWith('dsh-doc://')) return 'document'
       if (text.startsWith('dsh-class://')) return 'class'
+      if (text.startsWith('dsh-card://')) return 'card'
+      if (text.startsWith('dsh-entity://')) return 'entity'
       return null
     }
 

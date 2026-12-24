@@ -6,9 +6,10 @@ File-backed Markdown documents with Ontology classes for
 
 Adds an **Ontology Documents** data view to Plaza that edits a working
 directory of Markdown files. Each file is one entity document with optional
-frontmatter metadata; the body is edited with
+frontmatter metadata; every document is also a Plaza **Card** with a `CD` id in
+its frontmatter. The body is edited with
 [Tiptap](https://tiptap.dev) and stored as Markdown. Press **Ctrl+Enter** in a
-document to search entities and classes and insert their labels. A
+document to open Plaza's shared entity/Card search and insert a reference. A
 `dsh-doc://` link to another document creates a **relationship** between the two
 documents; backlinks are shown in the right-side editor panel.
 
@@ -27,13 +28,13 @@ current behavior and the unanswered questions are recorded in
     (heading selector, B/I/U/S, lists, quote, code, undo/redo);
   - a **Working directory** path field in the right-side panel;
   - a **Tiptap Markdown editor** in the main area;
-  - a **search context menu** opened with **Ctrl+Enter** (or Meta+Enter on
-    macOS) near the caret. It uses DSH's theme tokens (menu surface,
-    elevation, hover/label/border tokens), so it follows the active light or
-    dark theme;
-  - a right-side editor panel starting below the document tabs bar, with the
-    document metadata, entity IRI and classes, references, backlinks, Markdown
-    source, workspace stats, and document deletion;
+  - **Plaza's shared search palette**, opened with **Ctrl+Enter** (or
+    Meta+Enter on macOS). It searches entities and Cards registered by all
+    Plaza views (KGD Cards, KGV entities/classes, Workbench Cards) with
+    **All / Entities / Cards / Classes** filters;
+  - a right-side editor panel starting below the document tabs bar, ordered
+    **Card data (Markdown source) → Metadata (collapsible) → Relationships &
+    properties (collapsible)**;
 - **Tiptap v3** loaded from pinned esm.sh ESM URLs, including
   `@tiptap/markdown`, so the editor body is parsed from and serialized back to
   Markdown.
@@ -50,7 +51,13 @@ current behavior and the unanswered questions are recorded in
   (`from -> to`). Multiple mentions collapse to one relationship. Self
   references and references to missing documents are reported separately.
   Class references (`dsh-class://`) are labels only and do not create document
-  relationships yet.
+  references in the legacy document graph, but are recorded as Card
+  relationships. `dsh-card://` and `dsh-entity://` links also become Card
+  relationships.
+- **Card identity.** Each document file carries a Plaza-generated `cardId`
+  (`CD` + numeric serial). KGD registers its document Cards and ontology
+  classes in `plaza.shared`; other views can search them, and KGD can search
+  Cards/entities registered by KGV and Workbench.
 - **File persistence.** Create, read, update, and delete operate on `.md` files
   in the working directory through the Host `/api/kgd` route. Edits are saved
   automatically (debounced); open tabs, tab order, active file, and the
@@ -72,16 +79,16 @@ current behavior and the unanswered questions are recorded in
    open a file. Drag a tab left/right to reorder it; click its `×` to close
    the tab while keeping its file. Delete a file from the right-side panel.
    Select text in the editor to pop up the formatting toolbar.
-5. In the editor, press **Ctrl+Enter** to search entities and classes. Use
-   **↑/↓**, **Enter**, and **Esc**; filter with **All / Entities / Classes**.
-   Entities come from the working directory's Markdown files; classes come
-   from the built-in ontology.
+5. In the editor, press **Ctrl+Enter** to open Plaza's shared search. Use
+   **↑/↓**, **Enter**, and **Esc**; filter with **All / Entities / Cards /
+   Classes**. Results include KGD document Cards, KGV entities/classes, and
+   Workbench Cards.
 6. Open the right-side editor panel to change the **Working directory**, see
-   the bound entity metadata, the
-   **Relationships** section (references and backlinks), the Markdown source,
-   and workspace/graph stats. Collapse it with Plaza's header editor toggle or
-   reopen it from the collapsed right-edge **Editor** rail, or use Plaza's
-   header panel toggle.
+   the Card data (Markdown source), the collapsible **Metadata** section, and
+   the collapsible **Relationships & properties** section (references,
+   backlinks, Card relationships, workspace/graph stats). Collapse the panel
+   with Plaza's header editor toggle or reopen it from the collapsed
+   right-edge **Editor** rail, or use Plaza's header panel toggle.
 7. Click a `dsh-doc://` link inside a document to open its file. A link to a
    missing file is reported as missing.
 
@@ -92,6 +99,7 @@ Each entity document is one Markdown file `<id>.md` in the working directory:
 ```md
 ---
 id: "knowledge-graph"
+cardId: "CD00000001"
 label: "Knowledge graph"
 iri: "https://example.org/ontology#knowledgeGraph"
 aliases: ["KG"]
@@ -217,6 +225,7 @@ covered by the Node harness; see
 - [`docs/requirements/REQ-20.md`](docs/requirements/REQ-20.md) — open-tabs model, tab close, and working-directory file picker.
 - [`docs/requirements/REQ-21.md`](docs/requirements/REQ-21.md) — right panel starts below the document tabs bar.
 - [`docs/requirements/REQ-22.md`](docs/requirements/REQ-22.md) — follow Plaza's font-size setting.
+- [`docs/requirements/REQ-23.md`](docs/requirements/REQ-23.md) — Card identity, shared context/search, and right-panel layout.
 
 ## Known limitations
 

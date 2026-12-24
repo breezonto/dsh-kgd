@@ -3,11 +3,14 @@
  *
  * The document model plus the reference/relationship rules. This chunk is pure:
  * no DOM, no React, no dynamic import. Each document is bound to one entity
- * (`doc.entityId`); its Markdown body is `doc.markdown`.
+ * (`doc.entityId`); its Markdown body is `doc.markdown`. `documentCard()`
+ * projects a document into the shared Plaza Card envelope.
  *
  * Reference syntax in the Markdown body:
  *   [Entity label](dsh-doc://<entity-id>)    -> points at another document
  *   [Class label](dsh-class://<class-id>)    -> class reference, not a document
+ *   [Card label](dsh-card://<card-id>)       -> points at a Card (CD identifier)
+ *   [Entity label](dsh-entity://<entity-id>) -> points at a shared entity
  *
  * A `dsh-doc://` link to another document is what creates a directed
  * relationship in `buildRelationships()`.
@@ -20,6 +23,8 @@ window.__ModuleLoader__.load({
     const WORKSPACE_SCHEMA_VERSION = 1
     const DOC_LINK_PROTOCOL = 'dsh-doc'
     const CLASS_LINK_PROTOCOL = 'dsh-class'
+    const CARD_LINK_PROTOCOL = 'dsh-card'
+    const ENTITY_LINK_PROTOCOL = 'dsh-entity'
 
     function isoNow(now) {
       if (typeof now === 'string' && now !== '') return now
@@ -35,13 +40,19 @@ window.__ModuleLoader__.load({
     }
 
     function referenceHref(kind, id) {
-      const protocol = kind === 'class' ? CLASS_LINK_PROTOCOL : DOC_LINK_PROTOCOL
+      const protocol = kind === 'class'
+        ? CLASS_LINK_PROTOCOL
+        : kind === 'card'
+          ? CARD_LINK_PROTOCOL
+          : kind === 'entity'
+            ? ENTITY_LINK_PROTOCOL
+            : DOC_LINK_PROTOCOL
       return `${protocol}://${encodeURIComponent(String(id ?? ''))}`
     }
 
     function parseReferenceHref(href) {
       const text = String(href ?? '')
-      const match = /^(dsh-doc|dsh-class):\/\/(.+)$/.exec(text)
+      const match = /^(dsh-doc|dsh-class|dsh-card|dsh-entity):\/\/(.+)$/.exec(text)
       if (match === null) return null
       let id = match[2]
       try {
@@ -49,7 +60,21 @@ window.__ModuleLoader__.load({
       } catch (error) {
         // Keep the raw id if the link is malformed.
       }
-      return { kind: match[1] === CLASS_LINK_PROTOCOL ? 'class' : 'document', id }
+      const kind = match[1] === CLASS_LINK_PROTOCOL
+        ? 'class'
+        : match[1] === CARD_LINK_PROTOCOL
+          ? 'card'
+          : match[1] === ENTITY_LINK_PROTOCOL
+            ? 'entity'
+            : 'document'
+      return { kind, id }
+    }
+
+    function referenceKind(protocol) {
+      if (protocol === CLASS_LINK_PROTOCOL) return 'class'
+      if (protocol === CARD_LINK_PROTOCOL) return 'card'
+      if (protocol === ENTITY_LINK_PROTOCOL) return 'entity'
+      return 'document'
     }
 
     /** Remove fenced and inline code so link-like examples do not count. */
@@ -81,17 +106,17 @@ window.__ModuleLoader__.load({
         found.push({
           kind,
           id,
-          href: kind === 'class' ? referenceHref('class', id) : referenceHref('document', id),
+          href: referenceHref(kind, id),
         })
       }
 
-      const markdownLink = /\]\(\s*(dsh-doc|dsh-class):\/\/([^)\s]+)(?:\s+"[^"]*")?\s*\)/g
+      const markdownLink = /\]\(\s*(dsh-doc|dsh-class|dsh-card|dsh-entity):\/\/([^)\s]+)(?:\s+"[^"]*")?\s*\)/g
       let match
       while ((match = markdownLink.exec(text)) !== null) {
-        remember(match[1] === CLASS_LINK_PROTOCOL ? 'class' : 'document', match[2])
+        remember(referenceKind(match[1]), match[2])
       }
 
-      const autolink = /<((?:dsh-doc|dsh-class):\/\/[^>\s]+)>/g
+      const autolink = /<((?:dsh-doc|dsh-class|dsh-card|dsh-entity):\/\/[^>\s]+)>/g
       while ((match = autolink.exec(text)) !== null) {
         const parsed = parseReferenceHref(match[1])
         if (parsed !== null) remember(parsed.kind, parsed.id)
@@ -182,14 +207,21 @@ window.__ModuleLoader__.load({
 
     function normalizeDocumentMeta(value) {
       if (value === null || typeof value !== 'object' || Array.isArray(value)) return null
+      const cardId = typeof value.cardId === 'string' ? value.cardId.trim() : ''
       const iri = typeof value.iri === 'string' ? value.iri : ''
       const aliases = stringList(value.aliases)
       const classIds = Array.isArray(value.classIds)
         ? stringList(value.classIds)
         : stringList(value.classes)
       const description = typeof value.description === 'string' ? value.description : ''
-      if (iri === '' && aliases.length === 0 && classIds.length === 0 && description === '') return null
-      return { iri, aliases, classIds, description }
+      if (cardId === '' && iri === '' && aliases.length === 0 && classIds.length === 0 && description === '') return null
+      return {
+        ...(cardId !== '' ? { cardId } : {}),
+        iri,
+        aliases,
+        classIds,
+        description,
+      }
     }
 
     /**
@@ -243,6 +275,7 @@ window.__ModuleLoader__.load({
       const { data, body } = parseFrontmatter(text)
       const label = typeof data.label === 'string' && data.label.trim() !== '' ? data.label.trim() : id
       const meta = normalizeDocumentMeta({
+        cardId: data.cardId,
         iri: data.iri,
         aliases: data.aliases,
         classIds: Array.isArray(data.classes) ? data.classes : data.classIds,
@@ -274,14 +307,15 @@ window.__ModuleLoader__.load({
       const meta = normalizeDocumentMeta(doc?.meta)
       const data = {
         id: doc?.id ?? '',
-        label: doc?.title ?? '',
-        iri: meta?.iri ?? '',
-        aliases: meta?.aliases ?? [],
-        classes: meta?.classIds ?? [],
-        description: meta?.description ?? '',
-        createdAt: doc?.createdAt ?? '',
-        updatedAt: doc?.updatedAt ?? '',
       }
+      if (meta?.cardId) data.cardId = meta.cardId
+      data.label = doc?.title ?? ''
+      data.iri = meta?.iri ?? ''
+      data.aliases = meta?.aliases ?? []
+      data.classes = meta?.classIds ?? []
+      data.description = meta?.description ?? ''
+      data.createdAt = doc?.createdAt ?? ''
+      data.updatedAt = doc?.updatedAt ?? ''
       const lines = ['---']
       for (const [key, value] of Object.entries(data)) {
         lines.push(`${key}: ${JSON.stringify(value ?? '')}`)
@@ -557,14 +591,101 @@ window.__ModuleLoader__.load({
       return order.map((id) => documents[id]).filter((doc) => doc !== undefined)
     }
 
+    function documentCardRelationships(workspace, doc) {
+      const documents = workspace?.documents ?? {}
+      const relationships = []
+      if (doc === null || typeof doc !== 'object') return relationships
+      for (const ref of extractReferences(doc.markdown)) {
+        if (ref.kind === 'document') {
+          const target = documents[ref.id]
+          const targetCardId = target?.meta?.cardId
+          if (typeof targetCardId !== 'string' || targetCardId === '') continue
+          relationships.push({
+            id: `kgd:${doc.id}:doc:${ref.id}`,
+            predicate: 'dsh:references',
+            target: {
+              kind: 'card',
+              id: targetCardId,
+              ...(typeof target.title === 'string' && target.title !== '' ? { label: target.title } : {}),
+            },
+          })
+          continue
+        }
+        if (ref.kind === 'card') {
+          relationships.push({
+            id: `kgd:${doc.id}:card:${ref.id}`,
+            predicate: 'dsh:references',
+            target: { kind: 'card', id: ref.id },
+          })
+          continue
+        }
+        if (ref.kind === 'class') {
+          relationships.push({
+            id: `kgd:${doc.id}:class:${ref.id}`,
+            predicate: 'rdf:type',
+            target: { kind: 'entity', id: ref.id },
+          })
+          continue
+        }
+        if (ref.kind === 'entity') {
+          relationships.push({
+            id: `kgd:${doc.id}:entity:${ref.id}`,
+            predicate: 'dsh:references',
+            target: { kind: 'entity', id: ref.id },
+          })
+        }
+      }
+      return relationships
+    }
+
+    function documentCard(doc, workspace) {
+      if (doc === null || typeof doc !== 'object' || typeof doc.meta?.cardId !== 'string' || doc.meta.cardId === '') {
+        return null
+      }
+      const meta = doc.meta
+      return {
+        id: meta.cardId,
+        metadata: {
+          schemaVersion: 1,
+          cardType: 'ontology-document',
+          label: typeof doc.title === 'string' && doc.title !== '' ? doc.title : doc.id,
+          entityId: doc.entityId,
+          iri: meta.iri ?? '',
+          aliases: meta.aliases ?? [],
+          classes: meta.classIds ?? [],
+          description: meta.description ?? '',
+          file: documentFileName(doc),
+          createdAt: doc.createdAt,
+          updatedAt: doc.updatedAt,
+          externalIds: {},
+        },
+        relationships: documentCardRelationships(workspace, doc),
+        data: { markdown: doc.markdown },
+      }
+    }
+
+    function listDocumentCards(workspace) {
+      const documents = workspace?.documents ?? {}
+      const cards = []
+      for (const doc of Object.values(documents)) {
+        const card = documentCard(doc, workspace)
+        if (card !== null) cards.push(card)
+      }
+      cards.sort((left, right) => String(left.metadata.label).localeCompare(String(right.metadata.label)))
+      return cards
+    }
+
     return {
       WORKSPACE_SCHEMA_VERSION,
       DOC_LINK_PROTOCOL,
       CLASS_LINK_PROTOCOL,
+      CARD_LINK_PROTOCOL,
+      ENTITY_LINK_PROTOCOL,
       isoNow,
       createWorkspaceId,
       referenceHref,
       parseReferenceHref,
+      referenceKind,
       stripCodeFences,
       extractReferences,
       normalizeDocument,
@@ -587,6 +708,9 @@ window.__ModuleLoader__.load({
       reorderDocument,
       buildRelationships,
       listDocuments,
+      documentCardRelationships,
+      documentCard,
+      listDocumentCards,
     }
   },
 })

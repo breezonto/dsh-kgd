@@ -14,7 +14,7 @@ browser                                                        Host process
 │   Plaza canvas + right-side editor                       │   │   plaza.registerProvider({   │
 │   per-working-directory store + file sync                │   │     id: 'kgd',               │
 │   Tiptap CDN loader (the only dynamic import())         │   │     label, description,      │
-│   Ctrl+Enter search palette, toolbar                    │   │     transform: kgdTransform  │
+│   Ctrl+Enter -> Plaza shared search, toolbar            │   │     transform: kgdTransform  │
 │                                                          │   │   })                         │
 │                                                          │   │   /api/kgd directory/file    │
 │   └─ require.async('./client.graph.js')                 │   └──────────────────────────────┘
@@ -49,8 +49,10 @@ documentFromFile() -> workspace { workingDirectory, documents, documentOrder, ac
    │                                                    └─ selfReferences
    │
    └─ frontmatter metadata ──► graph database entities ──► metadata panel
-   └─ Ctrl+Enter ──► graphDatabase.search(query)
-                          └─ insert label as link mark ──► editor content
+   ├─ documentCard() ──► Card { metadata, relationships, data.markdown }
+   │                          └─► plaza.shared.register('kgd:<tabId>', cards, classes)
+   └─ Ctrl+Enter ──► plaza.search.open({ onSelect })
+                          └─ adapt result ──► insert link mark ──► editor content
 ```
 
 ## Module boundaries
@@ -111,7 +113,8 @@ Pure functions:
   `closeDocument` (closes the tab, keeps the file), `openOrCreateDocument`,
   `renameDocument`, `setDocumentMarkdown`, `deleteDocument`, `listDocuments`.
 - **Reference extraction**: `stripCodeFences`, `extractReferences`,
-  `referenceHref`, `parseReferenceHref`.
+  `referenceHref`, `parseReferenceHref`. Protocols: `dsh-doc`, `dsh-class`,
+  `dsh-card`, `dsh-entity`.
 - **Relationships**: `buildRelationships(workspace)` returns
   `{ edges, outgoing, incoming, unresolved, selfReferences }`.
   - Only `dsh-doc://` links to existing documents become edges.
@@ -119,13 +122,20 @@ Pure functions:
   - Self-references are reported but not edges.
   - Links to ids without a document are reported as `unresolved`.
   - `dsh-class://` links are ignored for relationships.
+- **Card projection**: `documentCard(doc, workspace)` returns the shared Card
+  envelope (metadata, relationships, `data.markdown`);
+  `listDocumentCards(workspace)` returns Cards for registration. Document,
+  Card, entity, and class links are recorded as Card relationships.
+- **Card identity**: `meta.cardId` is the Plaza-generated `CD` id persisted in
+  frontmatter. `documentFileContent` writes it when present.
 
 ### `src/client.editor.js` — Tiptap seam
 
 Pure configuration helper:
 
 - `buildExtensions({ StarterKit, Markdown })` configures StarterKit's Link
-  extension with protocols `dsh-doc` and `dsh-class`, disables autolink/paste,
+  extension with protocols `dsh-doc`, `dsh-class`, `dsh-card`, and
+  `dsh-entity`, disables autolink/paste,
   and returns `[StarterKit, Markdown]`.
 - `referenceInsertion(result)` produces ProseMirror text nodes: an external
   label text with a `link` mark targeting `dsh-doc://…` or `dsh-class://…`,
@@ -198,19 +208,14 @@ Pure configuration helper:
 1. A capture-phase keydown listener on the Tiptap DOM element watches for
    Ctrl+Enter (also Meta+Enter), ignoring repeats/composition/other modifiers.
 2. It prevents the event from reaching Plaza's page-level Ctrl+Enter handler
-   and opens a fixed-position palette next to the caret (clamped to the
-   viewport).
-3. The palette input is focused. Query changes call
-   `db.search(query, { kinds, limit: 40 })`; results are partitioned into
-   Entities then Classes, with All/Entities/Classes tabs.
-4. Arrow keys move the active result and keep it scrolled into view; Enter
-   inserts (IME composition is ignored), Esc closes and returns focus to the
-   editor. Clicking a filter keeps the input focused. Clicking outside closes.
-5. Insertion:
-   - Entity results insert a `[label](dsh-doc://id)` link (the entity file
-     already exists in the working directory).
-   - Class results insert `[label](dsh-class://id)`.
-   - A trailing space is inserted after the label.
+   and calls `plaza.search.open({ anchor, onSelect })`. The palette UI and
+   search index live in dsh-plaza.
+3. The palette searches the shared context (KGD Cards, KGV entities/classes,
+   Workbench Cards) with All/Entities/Cards/Classes filters.
+4. KGD's `onSelect` adapts the result: own document -> `dsh-doc://`, Workbench
+   Card -> `dsh-card://`, KGV entity -> `dsh-entity://`, class ->
+   `dsh-class://`.
+5. The editor inserts the adapted link plus a trailing space.
 6. The editor's `onUpdate` serializes the new Markdown and schedules the
    workspace save.
 

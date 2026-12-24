@@ -1,10 +1,13 @@
 ---
 id: "plaza"
+cardId: "CD73669445"
 label: "Plaza"
 iri: "https://example.org/ontology#plaza"
 aliases: ["dsh-plaza"]
 classes: ["software"]
 description: "The data-view router and persistence layer for DSH plugins."
+createdAt: "2026-12-23T02:16:11.130Z"
+updatedAt: "2026-12-23T02:16:11.130Z"
 ---
 # Plaza
 

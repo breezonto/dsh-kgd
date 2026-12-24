@@ -1,10 +1,13 @@
 ---
 id: "kgd"
+cardId: "CD59428142"
 label: "Ontology Documents"
 iri: "https://example.org/ontology#ontologyDocuments"
 aliases: ["dsh-kgd","Ontology Documents view"]
 classes: ["software"]
 description: "This plugin: a Tiptap Markdown editor backed by a mock graph database."
+createdAt: "2026-12-23T02:16:11.130Z"
+updatedAt: "2026-12-23T02:16:11.130Z"
 ---
 # Ontology Documents
 

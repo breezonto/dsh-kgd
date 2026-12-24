@@ -1,10 +1,13 @@
 ---
 id: "tiptap"
+cardId: "CD82066681"
 label: "Tiptap"
 iri: "https://example.org/ontology#tiptap"
 aliases: ["Tiptap editor"]
 classes: ["software"]
 description: "A headless rich-text editor framework built on ProseMirror."
+createdAt: "2026-12-23T02:16:11.130Z"
+updatedAt: "2026-12-23T02:16:11.130Z"
 ---
 # Tiptap
 

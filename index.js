@@ -21,7 +21,7 @@ export const inject = ['plaza', 'webServer']
 
 const PROVIDER_ID = 'kgd'
 const PROVIDER_LABEL = 'Ontology Documents'
-const PROVIDER_DESCRIPTION = 'Edit Markdown documents describing graph entities with Tiptap from a working directory of Markdown files; Ctrl+Enter searches entities and classes, and document references create relationships.'
+const PROVIDER_DESCRIPTION = 'Edit Markdown documents describing graph entities with Tiptap from a working directory of Markdown files; each document is a Card and Ctrl+Enter opens Plaza shared entity/Card search; document references create relationships.'
 const MAX_BODY_CHARS = 4000
 const API_PREFIX = '/api/kgd'
 const DEFAULT_WORKING_DIRECTORY = join(dirname(fileURLToPath(import.meta.url)), 'documents')

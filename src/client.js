@@ -7,15 +7,17 @@
  * The domain logic lives in package-local chunks loaded with `require.async`:
  *
  *   client.graph.js      ontology classes + graph-database factory (search)
- *   client.documents.js  document model, Markdown files, references/relationships
+ *   client.documents.js  document model, Markdown files, Card projection, references/relationships
  *   client.editor.js     Tiptap extension config + reference insertion content
  *
  * This entry owns the React views, the per-workspace store, and the only
  * dynamic `import()` call in the bundle: Tiptap v3 from pinned esm.sh URLs.
  * Each entity is a Markdown file in the configured working directory; the
- * Host `/api/kgd` route reads/writes/deletes those files. The Markdown body
- * round-trips through @tiptap/markdown; `dsh-doc://` links are the
- * document-reference syntax that produces relationships.
+ * Host `/api/kgd` route reads/writes/deletes those files. Each document is a
+ * Plaza Card (`CD` id in frontmatter), registers with `plaza.shared`, and uses
+ * Plaza's shared palette on Ctrl+Enter. The Markdown body round-trips through
+ * @tiptap/markdown; `dsh-doc://`, `dsh-card://`, `dsh-entity://`, and
+ * `dsh-class://` links are the reference syntax that produces relationships.
  */
 
 window.__ModuleLoader__.load({
@@ -185,7 +187,7 @@ window.__ModuleLoader__.load({
     const directorySyncedWorkspaces = new Map()
     const directorySyncChains = new Map()
 
-    function loadDirectoryRecord(domain, requestedDirectory) {
+    function loadDirectoryRecord(domain, requestedDirectory, plaza) {
       const key = requestedDirectory ?? ''
       let promise = directoryLoads.get(key)
       if (promise === undefined) {
@@ -240,8 +242,8 @@ window.__ModuleLoader__.load({
       }
     }
 
-    async function ensureFileWorkspace(domain, requestedDirectory, record) {
-      const { directory, docs } = await loadDirectoryRecord(domain, requestedDirectory)
+    async function ensureFileWorkspace(domain, requestedDirectory, record, plaza) {
+      const { directory, docs } = await loadDirectoryRecord(domain, requestedDirectory, plaza)
       const existing = workspaceStores.get(directory)
       if (existing !== undefined) {
         return { store: existing, workspace: existing.getSnapshot(), directory }
@@ -418,7 +420,7 @@ window.__ModuleLoader__.load({
      * only reads the same store. The store keeps the active tab and tab order
      * in the Plaza record and writes document content to the files.
      */
-    function useWorkspaceConnection({ record, status, domain, onChange, persist = true }) {
+    function useWorkspaceConnection({ record, status, domain, plaza, onChange, persist = true }) {
       const [loaded, setLoaded] = useState(null)
       const [error, setError] = useState(null)
       const [tick, setTick] = useState(0)
@@ -436,7 +438,7 @@ window.__ModuleLoader__.load({
         if (domain === null || status !== 'ready') return undefined
         let cancelled = false
         setError(null)
-        ensureFileWorkspace(domain, requestedDirectory, record).then((result) => {
+        ensureFileWorkspace(domain, requestedDirectory, record, plaza).then((result) => {
           if (cancelled) return
           setLoaded((current) => (
             current !== null && current.store === result.store && current.directory === result.directory
@@ -450,7 +452,7 @@ window.__ModuleLoader__.load({
           setLoaded(null)
         })
         return () => { cancelled = true }
-      }, [domain, status, requestedDirectory, tick])
+      }, [domain, status, requestedDirectory, tick, plaza])
 
       useEffect(() => {
         if (loaded === null || persist !== true || domain === null) return undefined
@@ -515,17 +517,22 @@ window.__ModuleLoader__.load({
       references: 'References',
       backlinks: 'Backlinks',
       relationships: 'Relationships',
+      relationshipsAndProperties: 'Relationships & properties',
+      cardData: 'Card data',
+      cardRelationships: 'Card relationships',
+      noCardRelationships: 'No card or entity relationships yet.',
       file: 'File',
       noReferences: 'No document references yet.',
       noBacklinks: 'No other document links here yet.',
       missingDocument: 'Missing document',
       referenceHint: 'A dsh-doc:// link to another document creates a relationship.',
-      metadata: 'Document metadata',
+      metadata: 'Metadata',
       title: 'Title',
       entity: 'Entity',
       iri: 'IRI',
       classes: 'Classes',
       documentId: 'Document ID',
+      cardId: 'Card ID',
       updated: 'Updated',
       markdownSource: 'Markdown source',
       copy: 'Copy',
@@ -544,17 +551,6 @@ window.__ModuleLoader__.load({
       unresolvedCount: (n) => `${n} unresolved reference${n === 1 ? '' : 's'}`,
       selfReferences: (n) => `${n} self-reference${n === 1 ? '' : 's'}`,
       classLinksNote: 'Class labels are references only; ontology-level constraints are not enforced yet.',
-      searchPlaceholder: 'Search entities and classes…',
-      searchAria: 'Search entities and classes',
-      searchAll: 'All',
-      searchEntities: 'Entities',
-      searchClasses: 'Classes',
-      searchEntitiesSection: 'Entities',
-      searchClassesSection: 'Classes',
-      searchEmpty: 'No matching entities or classes.',
-      searchHint: '↑↓ navigate · Enter insert · Esc close',
-      entityKind: 'Entity',
-      classKind: 'Class',
       toolbar: 'Formatting toolbar',
       paragraph: 'Paragraph',
       heading1: 'Heading 1',
@@ -571,6 +567,9 @@ window.__ModuleLoader__.load({
       undo: 'Undo',
       redo: 'Redo',
       missingLinkNotice: (id) => `No document or graph entity found for "${id}".`,
+      missingCardNotice: (id) => `Card not found: ${id}`,
+      cardLinkNotice: (label) => `Card: ${label}`,
+      entityLinkNotice: (label) => `Entity: ${label}`,
       noActiveDocument: 'No document selected.',
     }
 
@@ -701,62 +700,8 @@ window.__ModuleLoader__.load({
         color: var(--dsw-alias-label-secondary); font-size: calc(13px * var(--dsw-plaza-font-scale, 1)); line-height: 1.6; }
       .dsw-kgd-state-error { color: var(--dsw-alias-state-error-primary); }
       .dsw-kgd-state-title { color: var(--dsw-alias-label-primary); font-weight: 600; }
-      .dsw-kgd-palette { position: fixed; z-index: 1100; width: min(420px, calc(100vw - 16px));
-        max-height: min(440px, calc(100vh - 16px)); display: flex; flex-direction: column;
-        overflow: hidden; border: 0; border-radius: var(--dsw-radius-lg, 12px);
-        --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
-        --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
-        --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
-        background: var(--dsw-menu-surface-fill, var(--dsw-alias-bg-overlay));
-        backdrop-filter: var(--dsw-menu-backdrop-filter, none);
-        color: var(--dsw-alias-label-primary);
-        box-shadow: var(--dsw-elevation-prominent, 0 10px 32px rgba(0, 0, 0, 0.28));
-        font-family: inherit; font-size: calc(13px * var(--dsw-plaza-font-scale, 1)); line-height: calc(20px * var(--dsw-plaza-font-scale, 1)); }
-      .dsw-kgd-palette-search { flex: none; display: flex; align-items: center; gap: 6px;
-        padding: 7px 10px 7px 12px; border-bottom: 0.5px solid var(--dsw-alias-border-l2);
-        color: var(--dsw-alias-label-tertiary); }
-      .dsw-kgd-palette-search-icon { flex: none; display: inline-flex; width: 14px; height: 14px;
-        align-items: center; justify-content: center; color: var(--dsw-alias-label-tertiary); }
-      .dsw-kgd-palette-input { flex: 1; min-width: 0; width: auto; box-sizing: border-box;
-        border: 0; background: transparent; color: var(--dsw-alias-label-primary);
-        padding: 0; font: inherit; font-size: calc(13px * var(--dsw-plaza-font-scale, 1)); line-height: calc(20px * var(--dsw-plaza-font-scale, 1)); outline: none; }
-      .dsw-kgd-palette-input::placeholder { color: var(--dsw-alias-label-tertiary); }
-      .dsw-kgd-palette-tabs { flex: none; display: flex; gap: 2px; margin: 8px 8px 0;
-        padding: 4px; border-radius: var(--dsw-radius-md, 8px);
-        background: var(--dsw-alias-interactive-bg-hover); }
-      .dsw-kgd-palette-tab { appearance: none; -webkit-appearance: none; flex: 1; min-width: 0;
-        height: 26px; border: 0; border-radius: var(--dsw-radius-sm, 6px); background: transparent;
-        color: var(--dsw-alias-label-secondary); font: inherit; font-size: calc(12px * var(--dsw-plaza-font-scale, 1)); line-height: calc(18px * var(--dsw-plaza-font-scale, 1));
-        font-weight: 500; cursor: pointer; white-space: nowrap;
-        transition: color 120ms ease, background-color 120ms ease, box-shadow 120ms ease; }
-      .dsw-kgd-palette-tab:hover { color: var(--dsw-alias-label-primary); }
-      .dsw-kgd-palette-tab-active { color: var(--dsw-alias-label-primary);
-        background: var(--dsw-alias-bg-layer-1); box-shadow: var(--dsw-elevation-soft); }
-      .dsw-kgd-palette-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary);
-        outline-offset: -2px; }
-      .dsw-kgd-palette-list { min-height: 0; overflow-y: auto; padding: 6px; margin-top: 4px; }
-      .dsw-kgd-palette-section { padding: 6px 6px 3px; font-size: calc(10px * var(--dsw-plaza-font-scale, 1)); font-weight: 600;
-        letter-spacing: 0.06em; text-transform: uppercase; color: var(--dsw-alias-label-tertiary); }
-      .dsw-kgd-palette-row { appearance: none; -webkit-appearance: none; display: flex; align-items: flex-start;
-        gap: 8px; width: 100%; box-sizing: border-box; border: 0;
-        border-radius: var(--dsw-radius-md, 8px); background: transparent;
-        color: var(--dsw-alias-label-primary); text-align: left; padding: 7px 8px; cursor: pointer; }
-      .dsw-kgd-palette-row:hover, .dsw-kgd-palette-row-active {
-        background: var(--dsw-alias-interactive-bg-hover); }
-      .dsw-kgd-palette-row:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary);
-        outline-offset: -2px; }
-      .dsw-kgd-palette-kind { flex: none; margin-top: 1px; padding: 0 6px; border-radius: 999px;
-        border: 0.5px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2);
-        color: var(--dsw-alias-label-tertiary); font-size: calc(10px * var(--dsw-plaza-font-scale, 1)); line-height: calc(16px * var(--dsw-plaza-font-scale, 1)); }
-      .dsw-kgd-palette-body { min-width: 0; display: flex; flex-direction: column; }
-      .dsw-kgd-palette-label { font-weight: 500; line-height: calc(20px * var(--dsw-plaza-font-scale, 1)); overflow-wrap: anywhere; }
-      .dsw-kgd-palette-meta { margin-top: 1px; font-size: calc(11px * var(--dsw-plaza-font-scale, 1)); line-height: calc(15px * var(--dsw-plaza-font-scale, 1));
-        color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }
       .dsw-kgd-palette-empty { padding: 16px 12px; color: var(--dsw-alias-label-tertiary);
         text-align: center; }
-      .dsw-kgd-palette-foot { flex: none; border-top: 0.5px solid var(--dsw-alias-border-l2);
-        padding: 6px 10px; color: var(--dsw-alias-label-tertiary); font-size: calc(10.5px * var(--dsw-plaza-font-scale, 1));
-        line-height: calc(15px * var(--dsw-plaza-font-scale, 1)); }
       .dsw-kgd-filepicker-backdrop { position: fixed; inset: 0; z-index: 1200;
         display: flex; align-items: center; justify-content: center; padding: 24px;
         box-sizing: border-box; background: rgba(0, 0, 0, 0.35); }
@@ -800,9 +745,6 @@ window.__ModuleLoader__.load({
       .dsw-kgd-filepicker-open-tag { flex: none; font-size: calc(10px * var(--dsw-plaza-font-scale, 1)); line-height: calc(15px * var(--dsw-plaza-font-scale, 1));
         color: var(--dsw-alias-label-tertiary); text-transform: uppercase;
         letter-spacing: 0.06em; }
-      @media (prefers-reduced-motion: reduce) {
-        .dsw-kgd-palette-tab { transition: none; }
-      }
       .dsw-kgd-panel { padding: 2px 0 20px; font-size: calc(12.5px * var(--dsw-plaza-font-scale, 1)); line-height: 1.55;
         color: var(--dsw-alias-label-primary); }
       .dsw-kgd-panel-section { margin-bottom: 16px; }
@@ -811,6 +753,15 @@ window.__ModuleLoader__.load({
       .dsw-kgd-dirrow .dsw-kgd-dir-apply { width: auto; white-space: nowrap; flex: none; }
       .dsw-kgd-panel-heading { margin-bottom: 6px; font-size: calc(10.5px * var(--dsw-plaza-font-scale, 1)); font-weight: 600;
         letter-spacing: 0.06em; text-transform: uppercase; color: var(--dsw-alias-label-secondary); }
+      .dsw-kgd-section-toggle { appearance: none; -webkit-appearance: none; display: flex; align-items: center;
+        gap: 4px; width: 100%; box-sizing: border-box; padding: 0 0 6px; border: 0; background: transparent;
+        color: var(--dsw-alias-label-secondary); font: inherit; font-size: calc(10.5px * var(--dsw-plaza-font-scale, 1));
+        font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; text-align: left; cursor: pointer; }
+      .dsw-kgd-section-toggle:hover { color: var(--dsw-alias-label-primary); }
+      .dsw-kgd-section-toggle:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary);
+        outline-offset: 2px; }
+      .dsw-kgd-section-caret { flex: none; width: 10px; font-size: calc(11px * var(--dsw-plaza-font-scale, 1)); }
+      .dsw-kgd-section-body { display: flex; flex-direction: column; gap: 6px; }
       .dsw-kgd-info-row { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
       .dsw-kgd-info-key { flex: none; width: 68px; font-size: calc(11px * var(--dsw-plaza-font-scale, 1)); color: var(--dsw-alias-label-secondary); }
       .dsw-kgd-info-value { min-width: 0; overflow-wrap: anywhere; }
@@ -861,15 +812,17 @@ window.__ModuleLoader__.load({
     `)
 
     // ---------------------------------------------------------------------
-    // Tiptap editor + search context menu
+    // Tiptap editor + Plaza shared-search adapter
     // ---------------------------------------------------------------------
     function DocumentEditor({
       documentId,
       initialMarkdown,
-      db,
+      plaza,
       editorChunk,
       onContentChange,
       onOpenDocument,
+      onOpenCard,
+      onOpenEntity,
     }) {
       const containerRef = useRef(null)
       const editorRef = useRef(null)
@@ -877,35 +830,46 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState(null)
       const [retryTick, setRetryTick] = useState(0)
       const [, forceToolbar] = useState(0)
-      const [palette, setPalette] = useState(null)
-      const paletteRef = useRef(null)
-      const searchInputRef = useRef(null)
-      const activeRowRef = useRef(null)
       const selectionToolbarRef = useRef(null)
       const editorFocusedRef = useRef(false)
 
       const onContentChangeRef = useRef(onContentChange)
       const onOpenDocumentRef = useRef(onOpenDocument)
+      const onOpenCardRef = useRef(onOpenCard)
+      const onOpenEntityRef = useRef(onOpenEntity)
       onContentChangeRef.current = onContentChange
       onOpenDocumentRef.current = onOpenDocument
+      onOpenCardRef.current = onOpenCard
+      onOpenEntityRef.current = onOpenEntity
 
-      const paletteQuery = palette?.query ?? ''
-      const paletteFilter = palette?.filter ?? 'all'
-      const searchResults = useMemo(() => {
-        if (palette === null || db === null || db === undefined) return []
-        const kinds = paletteFilter === 'all'
-          ? ['entity', 'class']
-          : [paletteFilter === 'class' ? 'class' : 'entity']
-        return db.search(paletteQuery, { kinds, limit: 40 })
-      }, [paletteQuery, paletteFilter, db, palette === null])
+      function adaptSearchResult(result) {
+        if (result === null || result === undefined) return null
+        if (result.kind === 'class') return { kind: 'class', id: result.id, label: result.label }
+        if (result.kind === 'card') {
+          const card = result.card
+          if (card?.metadata?.cardType === 'ontology-document'
+            && typeof card.metadata.entityId === 'string'
+            && card.metadata.entityId !== '') {
+            return { kind: 'document', id: card.metadata.entityId, label: result.label }
+          }
+          return { kind: 'card', id: result.id, label: result.label }
+        }
+        if (result.kind === 'entity') return { kind: 'entity', id: result.id, label: result.label }
+        return null
+      }
 
-      const orderedResults = useMemo(() => {
-        const entities = searchResults.filter((result) => result.kind === 'entity')
-        const classes = searchResults.filter((result) => result.kind === 'class')
-        return [...entities, ...classes]
-      }, [searchResults])
+      function insertResult(result) {
+        const editor = editorRef.current
+        if (editor === null || result === null || result === undefined) return
+        const adapted = adaptSearchResult(result)
+        if (adapted === null) return
+        const content = editorChunk.referenceInsertion(adapted)
+        if (!Array.isArray(content) || content.length === 0) return
+        editor.chain().focus().insertContent(content).run()
+      }
 
       function openPalette() {
+        if (plaza === null || plaza === undefined || typeof plaza.search?.open !== 'function') return
         const editor = editorRef.current
         if (editor === null) return
         let left = 160
@@ -917,31 +881,13 @@ window.__ModuleLoader__.load({
         } catch (cause) {
           // Keep the fallback position.
         }
-        if (typeof window !== 'undefined') {
-          left = Math.max(8, Math.min(left, window.innerWidth - 406))
-          top = Math.max(8, Math.min(top, window.innerHeight - 398))
-        }
-        setPalette({ query: '', filter: 'all', activeIndex: 0, left, top })
+        plaza.search.open({
+          anchor: { left, top },
+          onSelect: (result) => insertResult(result),
+        })
       }
       const openPaletteRef = useRef(openPalette)
       openPaletteRef.current = openPalette
-
-      function closePalette(focusEditor) {
-        setPalette(null)
-        if (focusEditor && editorRef.current !== null) editorRef.current.commands.focus()
-      }
-
-      function insertResult(result) {
-        const editor = editorRef.current
-        if (editor === null || result === null || result === undefined) return
-        const content = editorChunk.referenceInsertion(result)
-        if (!Array.isArray(content) || content.length === 0) {
-          closePalette(true)
-          return
-        }
-        editor.chain().focus().insertContent(content).run()
-        setPalette(null)
-      }
 
       useEffect(() => {
         let cancelled = false
@@ -1020,6 +966,20 @@ window.__ModuleLoader__.load({
             if (href.startsWith('dsh-class://')) {
               event.preventDefault()
               event.stopPropagation()
+              return
+            }
+            if (href.startsWith('dsh-card://') || href.startsWith('dsh-entity://')) {
+              event.preventDefault()
+              event.stopPropagation()
+              const prefix = href.startsWith('dsh-card://') ? 'dsh-card://' : 'dsh-entity://'
+              let id = href.slice(prefix.length)
+              try {
+                id = decodeURIComponent(id)
+              } catch (cause) {
+                // Keep the raw id.
+              }
+              if (prefix === 'dsh-card://') onOpenCardRef.current?.(id)
+              else onOpenEntityRef.current?.(id)
             }
           }
           dom.addEventListener('keydown', onKeyDown, true)
@@ -1042,72 +1002,6 @@ window.__ModuleLoader__.load({
           editorRef.current = null
         }
       }, [retryTick])
-
-      useEffect(() => {
-        if (palette !== null && searchInputRef.current !== null) {
-          searchInputRef.current.focus()
-        }
-      }, [palette !== null])
-
-      useEffect(() => {
-        if (palette === null) return
-        const node = activeRowRef.current
-        if (node !== null && typeof node.scrollIntoView === 'function') {
-          node.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-        }
-      }, [palette?.activeIndex, palette?.query, palette?.filter, palette !== null])
-
-      useEffect(() => {
-        if (palette === null || typeof document === 'undefined') return undefined
-        const onPointerDown = (event) => {
-          if (paletteRef.current === null) return
-          if (event.target instanceof Node && paletteRef.current.contains(event.target)) return
-          setPalette(null)
-        }
-        document.addEventListener('mousedown', onPointerDown, true)
-        return () => document.removeEventListener('mousedown', onPointerDown, true)
-      }, [palette !== null])
-
-      function handlePaletteKeyDown(event) {
-        if (event.nativeEvent?.isComposing || event.isComposing) return
-        if (event.key === 'ArrowDown') {
-          event.preventDefault()
-          if (orderedResults.length > 0) {
-            setPalette((prev) => prev === null ? prev : {
-              ...prev,
-              activeIndex: (prev.activeIndex + 1) % orderedResults.length,
-            })
-          }
-          return
-        }
-        if (event.key === 'ArrowUp') {
-          event.preventDefault()
-          if (orderedResults.length > 0) {
-            setPalette((prev) => prev === null ? prev : {
-              ...prev,
-              activeIndex: (prev.activeIndex - 1 + orderedResults.length) % orderedResults.length,
-            })
-          }
-          return
-        }
-        if (event.key === 'Enter') {
-          event.preventDefault()
-          event.stopPropagation()
-          if (event.ctrlKey || event.metaKey) return
-          const result = orderedResults[palette?.activeIndex ?? 0]
-          if (result !== undefined) insertResult(result)
-          return
-        }
-        if (event.key === 'Escape') {
-          event.preventDefault()
-          event.stopPropagation()
-          closePalette(true)
-        }
-      }
-
-      function setSearchFilter(filter) {
-        setPalette((prev) => prev === null ? prev : { ...prev, filter, activeIndex: 0 })
-      }
 
       function renderToolbar() {
         const editor = editorRef.current
@@ -1161,95 +1055,6 @@ window.__ModuleLoader__.load({
           tool('Redo', en.redo, false, !editor.can().redo(), (ed) => ed.chain().focus().redo().run()))
       }
 
-      function renderPalette() {
-        if (palette === null) return null
-        const rows = []
-        let lastKind = null
-        orderedResults.forEach((result, index) => {
-          if (result.kind !== lastKind) {
-            lastKind = result.kind
-            rows.push(h('div', {
-              key: `section-${result.kind}`,
-              className: 'dsw-kgd-palette-section',
-            }, result.kind === 'class' ? en.searchClassesSection : en.searchEntitiesSection))
-          }
-          const meta = result.kind === 'entity'
-            ? [result.classLabels?.join(' · '), result.iri].filter(Boolean).join(' · ')
-            : [result.superClassLabel ? `Subclass of ${result.superClassLabel}` : '', result.iri].filter(Boolean).join(' · ')
-          rows.push(h('button', {
-            key: `${result.kind}:${result.id}`,
-            ref: index === palette.activeIndex ? activeRowRef : undefined,
-            type: 'button',
-            role: 'option',
-            'aria-selected': index === palette.activeIndex ? 'true' : 'false',
-            className: cx('dsw-kgd-palette-row', index === palette.activeIndex && 'dsw-kgd-palette-row-active'),
-            onMouseDown: (event) => event.preventDefault(),
-            onMouseEnter: () => setPalette((prev) => prev === null ? prev : { ...prev, activeIndex: index }),
-            onClick: () => insertResult(result),
-          },
-            h('span', { className: 'dsw-kgd-palette-kind' }, result.kind === 'class' ? en.classKind : en.entityKind),
-            h('span', { className: 'dsw-kgd-palette-body' },
-              h('span', { className: 'dsw-kgd-palette-label' }, result.label),
-              meta !== '' ? h('span', { className: 'dsw-kgd-palette-meta' }, meta) : null)))
-        })
-
-        return h('div', {
-          ref: paletteRef,
-          className: 'dsw-kgd-palette',
-          role: 'dialog',
-          'aria-label': en.searchAria,
-          'aria-modal': 'false',
-          'data-menu-material': 'translucent',
-          style: { left: `${palette.left}px`, top: `${palette.top}px` },
-        },
-          h('div', { className: 'dsw-kgd-palette-search' },
-            h('span', { className: 'dsw-kgd-palette-search-icon', 'aria-hidden': 'true' },
-              h('svg', {
-                viewBox: '0 0 18 18', width: 14, height: 14,
-                style: { display: 'block' },
-              },
-                h('circle', {
-                  cx: 7.5, cy: 7.5, r: 4.5,
-                  fill: 'none', stroke: 'currentColor', strokeWidth: 1.4,
-                }),
-                h('line', {
-                  x1: 10.8, y1: 10.8, x2: 15, y2: 15,
-                  stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round',
-                }))),
-            h('input', {
-              ref: searchInputRef,
-              className: 'dsw-kgd-palette-input',
-              type: 'text',
-              value: palette.query,
-              placeholder: en.searchPlaceholder,
-              'aria-label': en.searchAria,
-              role: 'combobox',
-              'aria-expanded': 'true',
-              'aria-controls': 'dsw-kgd-search-results',
-              autoComplete: 'off',
-              spellCheck: false,
-              onKeyDown: handlePaletteKeyDown,
-              onChange: (event) => {
-                const query = event.target.value
-                setPalette((prev) => prev === null ? prev : { ...prev, query, activeIndex: 0 })
-              },
-            })),
-          h('div', { className: 'dsw-kgd-palette-tabs', role: 'tablist', 'aria-label': 'Search scope' },
-            [['all', en.searchAll], ['entity', en.searchEntities], ['class', en.searchClasses]].map(([value, label]) =>
-              h('button', {
-                key: value,
-                type: 'button',
-                role: 'tab',
-                'aria-selected': palette.filter === value ? 'true' : 'false',
-                className: cx('dsw-kgd-palette-tab', palette.filter === value && 'dsw-kgd-palette-tab-active'),
-                onMouseDown: (event) => event.preventDefault(),
-                onClick: () => setSearchFilter(value),
-              }, label))),
-          h('div', { id: 'dsw-kgd-search-results', className: 'dsw-kgd-palette-list', role: 'listbox' },
-            rows.length > 0 ? rows : h('div', { className: 'dsw-kgd-palette-empty' }, en.searchEmpty)),
-          h('div', { className: 'dsw-kgd-palette-foot' }, en.searchHint))
-      }
-
       const editorBody = status === 'error'
         ? h('div', { className: 'dsw-kgd-state dsw-kgd-state-error' },
             h('div', { className: 'dsw-kgd-state-title' }, en.editorLoadError),
@@ -1271,7 +1076,7 @@ window.__ModuleLoader__.load({
 
       let selectionToolbar = null
       const editor = editorRef.current
-      if (status === 'ready' && editor !== null && palette === null && editorFocusedRef.current) {
+      if (status === 'ready' && editor !== null && editorFocusedRef.current) {
         const selection = editor.state.selection
         if (selection !== null && !selection.empty) {
           try {
@@ -1306,8 +1111,7 @@ window.__ModuleLoader__.load({
 
       return h(React.Fragment, null,
         editorBody,
-        selectionToolbar,
-        renderPalette())
+        selectionToolbar)
     }
 
     function FilePickerDialog({ files, openIds, onOpen, onClose }) {
@@ -1379,12 +1183,13 @@ window.__ModuleLoader__.load({
     // ---------------------------------------------------------------------
     // Canvas
     // ---------------------------------------------------------------------
-    function DocumentCanvas({ record, status, onChange, registerPanelInset }) {
+    function DocumentCanvas({ record, status, onChange, registerPanelInset, plaza, tabId }) {
       const { domain, error, retry } = useDomain()
       const { store, workspace, db, loading: workspaceLoading, error: workspaceError, retry: retryWorkspace } = useWorkspaceConnection({
         record,
         status,
         domain,
+        plaza,
         onChange,
       })
       const [newFileName, setNewFileName] = useState('')
@@ -1414,6 +1219,57 @@ window.__ModuleLoader__.load({
       useEffect(() => () => {
         if (typeof registerPanelInset === 'function') registerPanelInset(0)
       }, [registerPanelInset])
+
+      useEffect(() => {
+        if (store === null || workspace === null) return
+        if (typeof plaza?.cards?.createId !== 'function') return
+        const missing = Object.values(workspace.documents ?? {})
+          .some((doc) => typeof doc?.meta?.cardId !== 'string' || doc.meta.cardId === '')
+        if (!missing) return
+        store.update((current) => {
+          let next = current
+          for (const doc of Object.values(current.documents ?? {})) {
+            if (typeof doc?.meta?.cardId === 'string' && doc.meta.cardId !== '') continue
+            next = {
+              ...next,
+              documents: {
+                ...next.documents,
+                [doc.id]: {
+                  ...doc,
+                  meta: { ...(doc.meta ?? {}), cardId: plaza.cards.createId() },
+                },
+              },
+            }
+          }
+          return next
+        })
+        store.flush()
+      }, [store, workspace, plaza])
+
+      useEffect(() => {
+        if (plaza === null || plaza === undefined || typeof plaza.shared?.register !== 'function') return undefined
+        if (domain === null || workspace === null) return undefined
+        const timer = setTimeout(() => {
+          const source = `kgd:${typeof tabId === 'string' && tabId !== '' ? tabId : 'default'}`
+          const cards = domain.documents.listDocumentCards(workspace)
+          const classes = typeof db?.listClasses === 'function' ? db.listClasses() : []
+          const entities = classes.map((entity) => ({
+            id: entity.id,
+            kind: 'class',
+            label: entity.label ?? entity.id,
+            iri: entity.iri ?? '',
+            description: entity.description ?? '',
+            aliases: Array.isArray(entity.aliases) ? entity.aliases : [],
+          }))
+          plaza.shared.register(source, {
+            providerId: 'kgd',
+            tabId: typeof tabId === 'string' ? tabId : null,
+            cards,
+            entities,
+          })
+        }, 250)
+        return () => clearTimeout(timer)
+      }, [plaza, tabId, domain, workspace, db])
 
       useEffect(() => {
         if (store === null) return undefined
@@ -1528,6 +1384,30 @@ window.__ModuleLoader__.load({
         }
         selectDocument(id)
       }
+      const openCardById = (cardId) => {
+        const doc = Object.values(workspace.documents ?? {})
+          .find((item) => item?.meta?.cardId === cardId)
+        if (doc !== undefined) {
+          selectDocument(doc.id)
+          return
+        }
+        const card = plaza?.shared?.getCard?.(cardId) ?? null
+        if (card !== null) {
+          setNotice(en.cardLinkNotice(card.metadata?.label ?? cardId))
+          return
+        }
+        setNotice(en.missingCardNotice(cardId))
+      }
+      const openEntityById = (entityId) => {
+        const doc = Object.values(workspace.documents ?? {})
+          .find((item) => item?.entityId === entityId)
+        if (doc !== undefined) {
+          selectDocument(doc.id)
+          return
+        }
+        const entity = plaza?.shared?.getEntity?.(entityId) ?? null
+        setNotice(en.entityLinkNotice(entity?.label ?? entityId))
+      }
       const updateMarkdown = (id, markdown) => {
         store.update((current) => domain.documents.setDocumentMarkdown(current, id, markdown, nowIso()))
       }
@@ -1541,10 +1421,12 @@ window.__ModuleLoader__.load({
           setNotice(en.fileExists)
           return
         }
+        const cardId = plaza?.cards?.createId?.()
         store.update((current) => domain.documents.addDocument(current, {
           id,
           title: id,
           markdown: `# ${id}\n`,
+          ...(typeof cardId === 'string' ? { meta: { cardId } } : {}),
         }, nowIso()))
         store.flush()
         setNewFileName('')
@@ -1631,10 +1513,12 @@ window.__ModuleLoader__.load({
                 key: activeDoc.id,
                 documentId: activeDoc.id,
                 initialMarkdown: activeDoc.markdown,
-                db,
+                plaza,
                 editorChunk: domain.editor,
                 onContentChange: (markdown) => updateMarkdown(activeDoc.id, markdown),
                 onOpenDocument: openDocumentById,
+                onOpenCard: openCardById,
+                onOpenEntity: openEntityById,
               })),
         notice !== null ? h('div', { className: 'dsw-kgd-toast', role: 'status' }, notice) : null,
         filePickerOpen
@@ -1650,6 +1534,20 @@ window.__ModuleLoader__.load({
     // ---------------------------------------------------------------------
     // Right-side editor panel
     // ---------------------------------------------------------------------
+    function KgdCollapsibleSection({ title, defaultOpen = true, children }) {
+      const [open, setOpen] = useState(defaultOpen)
+      return h('div', { className: 'dsw-kgd-panel-section dsw-kgd-collapsible' },
+        h('button', {
+          type: 'button',
+          className: 'dsw-kgd-section-toggle',
+          'aria-expanded': open ? 'true' : 'false',
+          onClick: () => setOpen((value) => !value),
+        },
+          h('span', { className: 'dsw-kgd-section-caret', 'aria-hidden': 'true' }, open ? '▾' : '▸'),
+          title),
+        open ? h('div', { className: 'dsw-kgd-section-body' }, children) : null)
+    }
+
     function DocumentTitleField({ value, onCommit }) {
       const [draft, setDraft] = useState(value)
       const cancelRef = useRef(false)
@@ -1685,12 +1583,13 @@ window.__ModuleLoader__.load({
       })
     }
 
-    function DocumentEditorPanel({ record, status, onChange }) {
+    function DocumentEditorPanel({ record, status, onChange, plaza }) {
       const { domain, error, retry } = useDomain()
       const { store, workspace, db, directory, loading: workspaceLoading, error: workspaceError, retry: retryWorkspace } = useWorkspaceConnection({
         record,
         status,
         domain,
+        plaza,
         onChange,
         persist: false,
       })
@@ -1783,6 +1682,8 @@ window.__ModuleLoader__.load({
 
       const entity = db?.getEntity(doc.entityId) ?? null
       const classes = db === null ? [] : db.entityClasses(doc.entityId)
+      const cardRecord = domain.documents.documentCard(doc, workspace)
+      const cardRelationships = cardRecord?.relationships ?? []
       const outgoing = relationships.outgoing[doc.id] ?? []
       const incoming = relationships.incoming[doc.id] ?? []
       const docCount = workspace.documentOrder.length
@@ -1836,12 +1737,23 @@ window.__ModuleLoader__.load({
       }
 
       return h('div', { className: 'dsw-kgd-panel' },
-        workingDirectorySection,
         h('div', { className: 'dsw-kgd-panel-section' },
-          h('div', { className: 'dsw-kgd-panel-heading' }, en.metadata),
+          h('div', { className: 'dsw-kgd-panel-heading' }, en.cardData),
+          h('div', { className: 'dsw-kgd-label' }, en.markdownSource),
+          h('div', { className: 'dsw-kgd-button-row' },
+            h('button', { type: 'button', className: 'dsw-kgd-button', onClick: copyMarkdown },
+              copyState === 'copied' ? en.copied : (copyState === 'failed' ? en.copyFailed : en.copy))),
+          h('textarea', {
+            className: 'dsw-kgd-source',
+            readOnly: true,
+            value: doc.markdown,
+            'aria-label': en.markdownSource,
+          })),
+        h(KgdCollapsibleSection, { title: en.metadata },
           h('label', { className: 'dsw-kgd-label' }, en.title),
           h(DocumentTitleField, { key: doc.id, value: doc.title, onCommit: commitTitle }),
           h('div', { style: { height: '8px' } }),
+          workingDirectorySection,
           h('div', { className: 'dsw-kgd-info-row' },
             h('span', { className: 'dsw-kgd-info-key' }, en.file),
             h('span', { className: 'dsw-kgd-info-value dsw-kgd-mono' }, domain.documents.documentFileName(doc))),
@@ -1868,10 +1780,12 @@ window.__ModuleLoader__.load({
             h('span', { className: 'dsw-kgd-info-key' }, en.documentId),
             h('span', { className: 'dsw-kgd-info-value dsw-kgd-mono' }, doc.id)),
           h('div', { className: 'dsw-kgd-info-row' },
+            h('span', { className: 'dsw-kgd-info-key' }, en.cardId),
+            h('span', { className: 'dsw-kgd-info-value dsw-kgd-mono' }, doc.meta?.cardId ?? '—')),
+          h('div', { className: 'dsw-kgd-info-row' },
             h('span', { className: 'dsw-kgd-info-key' }, en.updated),
             h('span', { className: 'dsw-kgd-info-value' }, formatTime(doc.updatedAt)))),
-        h('div', { className: 'dsw-kgd-panel-section' },
-          h('div', { className: 'dsw-kgd-panel-heading' }, en.relationships),
+        h(KgdCollapsibleSection, { title: en.relationshipsAndProperties },
           h('div', { className: 'dsw-kgd-relation-heading' },
             h('span', null, en.references),
             h('span', { className: 'dsw-kgd-relation-count' }, outgoing.length)),
@@ -1886,21 +1800,18 @@ window.__ModuleLoader__.load({
             incoming.length === 0
               ? h('div', { className: 'dsw-kgd-note' }, en.noBacklinks)
               : incoming.map((id) => relationButton(id, 'in'))),
-          h('div', { className: 'dsw-kgd-note', style: { marginTop: '6px' } }, en.referenceHint)),
-        h('div', { className: 'dsw-kgd-panel-section' },
-          h('div', { className: 'dsw-kgd-panel-heading' }, en.markdownSource),
-          h('div', { className: 'dsw-kgd-button-row' },
-            h('button', { type: 'button', className: 'dsw-kgd-button', onClick: copyMarkdown },
-              copyState === 'copied' ? en.copied : (copyState === 'failed' ? en.copyFailed : en.copy))),
-          h('details', { className: 'dsw-kgd-details' },
-            h('summary', null, en.markdownSource),
-            h('textarea', {
-              className: 'dsw-kgd-source',
-              readOnly: true,
-              value: doc.markdown,
-              'aria-label': en.markdownSource,
-            }))),
-        h('div', { className: 'dsw-kgd-panel-section' },
+          h('div', { className: 'dsw-kgd-note', style: { marginTop: '6px' } }, en.referenceHint),
+          h('div', { className: 'dsw-kgd-relation-heading' },
+            h('span', null, en.cardRelationships),
+            h('span', { className: 'dsw-kgd-relation-count' }, cardRelationships.length)),
+          h('div', { className: 'dsw-kgd-relation-list' },
+            cardRelationships.length === 0
+              ? h('div', { className: 'dsw-kgd-note' }, en.noCardRelationships)
+              : cardRelationships.map((relationship, index) => h('div', {
+                  key: relationship.id ?? `${relationship.predicate}-${index}`,
+                  className: 'dsw-kgd-note',
+                },
+                  `${relationship.predicate} → ${relationship.target.kind}:${relationship.target.label ?? relationship.target.id}`))),
           h('div', { className: 'dsw-kgd-panel-heading' }, en.workspace),
           h('div', { className: 'dsw-kgd-info-row' },
             h('span', { className: 'dsw-kgd-info-key' }, en.workspace),

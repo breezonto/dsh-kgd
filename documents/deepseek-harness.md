@@ -1,10 +1,13 @@
 ---
 id: "deepseek-harness"
+cardId: "CD59571787"
 label: "DeepSeek Harness"
 iri: "https://example.org/ontology#deepseekHarness"
 aliases: ["DSH"]
 classes: ["software"]
 description: "The harness that hosts DSH plugins and the Web GUI."
+createdAt: "2026-12-23T02:16:11.130Z"
+updatedAt: "2026-12-23T02:16:11.130Z"
 ---
 # DeepSeek Harness
 

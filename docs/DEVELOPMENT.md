@@ -81,24 +81,29 @@ No browser render test is included. Verify the live view in the Web GUI.
    working directory's files are listed by the **+** picker (switching
    directories closes the current tabs); apply the default path again.
    Confirm the right panel and its collapsed rail start below the document
-   tabs bar and do not cover the tabs or **+**.
+   tabs bar and do not cover the tabs or **+**. Confirm the panel order is
+   **Card data → Metadata → Relationships & properties** and the last two
+   collapse/expand.
 3. Click another document tab. Its bound entity metadata, title, and Markdown
    body change (metadata comes from the file frontmatter and is shown in the
-   right panel).
+   right panel; the file also has a `CD...` Card ID in frontmatter).
 4. Enter a name in **New file name** and click **New file**. Confirm a new
    `<name>.md` appears in the working directory, a tab is added and selected,
    and editing it saves the frontmatter + body back to the file.
    Click the **+** button at the right end of the tab row, choose a closed `.md` file from the
    working directory, and confirm it opens as the selected tab. Open files are
    marked in the picker.
-5. Press **Ctrl+Enter** in the editor. A search palette appears near the caret;
-   type `person` and confirm the `Person` class and file-backed entities such
-   as Ada Lovelace appear.
-6. Use ↑/↓ and Enter. The selected entity/class label is inserted as a link
-   followed by a space. Clicking an entity link opens its file; a link to a
-   missing file shows the missing-link notice.
+5. Press **Ctrl+Enter** in the editor. Plaza's shared search palette opens;
+   type `person` and confirm the `Person` class and KGD document Cards such as
+   Ada Lovelace appear. If a Workbench or KGV tab has data loaded, confirm its
+   Cards/entities also appear (Cards filter).
+6. Use ↑/↓ and Enter. The selected result is adapted: a KGD document Card
+   inserts `dsh-doc://`, a Workbench Card inserts `dsh-card://`, a KGV entity
+   inserts `dsh-entity://`, and a class inserts `dsh-class://`. Clicking a
+   KGD document link opens its file; missing card/entity targets show a notice.
 7. Insert a `dsh-class://` class label. It appears as a label but does not add a
-   relationship in the panel; the class/ontology note remains visible.
+   legacy document relationship; confirm it appears in the Card relationships
+   list in the panel and the class/ontology note remains visible.
 8. Change the document title. Blur/Enter commits it; the document tab row and
    right-side metadata panel update, and the file frontmatter's `label` changes.
 9. Drag a document tab left/right to reorder it; reload and confirm the order
@@ -117,7 +122,9 @@ No browser render test is included. Verify the live view in the Web GUI.
 
 - **Entities:** add/edit/remove Markdown files in `documents/` (or the user's
   configured working directory). Frontmatter supplies `label`, `iri`,
-  `aliases`, `classes`, and `description`; the body is the document Markdown.
+  `aliases`, `classes`, `description`, and a Plaza-generated `cardId`; the body
+  is the document Markdown. KGD registers the resulting Cards and classes in
+  `plaza.shared`.
   Update test totals if the default file count changes.
 - **Ontology classes:** edit `MOCK_CLASSES` in `src/client.graph.js`.
 - **File API:** extend the `/api/kgd` route/helpers in `index.js` and the
@@ -125,16 +132,18 @@ No browser render test is included. Verify the live view in the Web GUI.
   directory paths bounded. Add coverage to `test/entry.test.mjs`.
 - **Real graph database:** implement the same interface as
   `createMockGraphDatabase()` or adapt `loadDomain()` in `src/client.js`.
-  Keep search results shaped `{ kind, id, label, iri, description, … }` so the
-  palette and insertion code keep working.
+  Keep `getEntity`, `entityClasses`, `listClasses`, and `stats` working; the
+  search palette now searches Plaza's shared context and KGD adapts the result
+  kinds.
 - **New document operation:** add a pure function to
   `src/client.documents.js`, test it, then call it from a handler.
 - **New Tiptap extension:** load it from a pinned CDN URL in `src/client.js`,
   pass it into `buildExtensions()` in `src/client.editor.js`, and verify
   Markdown round-trips.
 - **Reference syntax:** update `referenceHref`, `parseReferenceHref`,
-  `extractReferences`, `test/documents.test.mjs`, and the matching extractor
-  in `index.js`.
+  `extractReferences`, `client.editor.js`, `test/documents.test.mjs`, and the
+  matching extractor in `index.js`. Protocols: `dsh-doc`, `dsh-class`,
+  `dsh-card`, `dsh-entity`.
 
 ## Coding rules
 

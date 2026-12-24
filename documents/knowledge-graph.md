@@ -1,10 +1,13 @@
 ---
 id: "knowledge-graph"
+cardId: "CD35558790"
 label: "Knowledge graph"
 iri: "https://example.org/ontology#knowledgeGraph"
 aliases: ["KG"]
 classes: ["concept"]
 description: "A graph of entities and relationships described by an ontology."
+createdAt: "2026-12-23T02:16:11.130Z"
+updatedAt: "2026-12-23T02:16:11.130Z"
 ---
 # Knowledge graph
 

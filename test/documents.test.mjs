@@ -30,8 +30,10 @@ test('loads documents from the default working directory', () => {
   const doc = workspace.documents['knowledge-graph']
   assert.equal(doc.entityId, 'knowledge-graph')
   assert.equal(doc.title, 'Knowledge graph')
-  assert.equal(doc.createdAt, NOW)
+  assert.match(doc.createdAt, /^\d{4}-\d{2}-\d{2}T/)
+  assert.equal(doc.createdAt, doc.updatedAt)
   assert.ok(doc.markdown.startsWith('# Knowledge graph'))
+  assert.match(doc.meta.cardId, /^CD\d+$/)
   assert.equal(doc.meta.iri, 'https://example.org/ontology#knowledgeGraph')
   assert.deepEqual(doc.meta.classIds, ['concept'])
   assert.equal(documents.normalizeWorkspace(null), null)
@@ -92,6 +94,35 @@ test('document links create relationships; class links do not', () => {
   // The ontology document contains dsh-class:// links, but no class becomes an
   // edge or an unresolved document reference.
   assert.ok(!ontologyRelationships.some((edge) => edge.to === 'person'))
+})
+
+test('document cards expose metadata, relationships, and markdown custom data', () => {
+  const workspace = seed()
+  const card = documents.documentCard(workspace.documents['knowledge-graph'], workspace)
+  assert.match(card.id, /^CD\d+$/)
+  assert.equal(card.metadata.cardType, 'ontology-document')
+  assert.equal(card.metadata.label, 'Knowledge graph')
+  assert.equal(card.metadata.entityId, 'knowledge-graph')
+  assert.equal(card.data.markdown, workspace.documents['knowledge-graph'].markdown)
+  const reference = card.relationships.find((relationship) => (
+    relationship.predicate === 'dsh:references' && relationship.target.kind === 'card'
+  ))
+  assert.ok(reference !== undefined)
+  assert.match(reference.target.id, /^CD\d+$/)
+})
+
+test('extractReferences understands card and entity protocols', () => {
+  const refs = documents.extractReferences([
+    '[Card](dsh-card://CD00000001)',
+    '[Entity](dsh-entity://https%3A%2F%2Fexample.org%2Fentity%2Ffoo)',
+  ].join('\n'))
+  assert.deepEqual(refs.map((ref) => [ref.kind, ref.id]), [
+    ['card', 'CD00000001'],
+    ['entity', 'https://example.org/entity/foo'],
+  ])
+  assert.equal(documents.referenceHref('card', 'CD00000001'), 'dsh-card://CD00000001')
+  assert.equal(documents.referenceHref('entity', 'x'), 'dsh-entity://x')
+  assert.deepEqual(documents.parseReferenceHref('dsh-card://CD00000001'), { kind: 'card', id: 'CD00000001' })
 })
 
 test('unresolved and self references are reported without creating edges', () => {

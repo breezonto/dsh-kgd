@@ -1,5 +1,6 @@
 ---
 id: "ontology"
+cardId: "CD49994724"
 label: "Ontology"
 iri: "https://example.org/ontology#ontology"
 aliases: ["vocabulary","schema"]
