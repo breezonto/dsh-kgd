@@ -1,5 +1,10 @@
 # REQ-16 — File-backed working-directory documents
 
+> The tab model and new-file flow here were superseded by
+> [REQ-20](REQ-20.md) (tabs represent open files; closing keeps the file) and
+> [REQ-24](REQ-24.md) (documents are opened/created from the **+** workspace
+> file explorer, not a tab-row new-file input).
+
 ## Summary
 
 Replace the hard-coded mock entity picker and its "Open or create" flow with a

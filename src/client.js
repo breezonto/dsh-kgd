@@ -102,6 +102,8 @@ window.__ModuleLoader__.load({
       return new Date().toISOString()
     }
 
+    const fileNameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+
     function errorText(error) {
       return error instanceof Error ? error.message : String(error)
     }
@@ -494,18 +496,21 @@ window.__ModuleLoader__.load({
       workingDirectory: 'Working directory',
       workingDirectoryPlaceholder: '/absolute/path/to/documents',
       apply: 'Apply',
-      newFileName: 'New file name',
-      createFile: 'New file',
-      openExistingFile: 'Open existing Markdown file',
+      openOrCreateDocument: 'Open or create a document',
+      newDocument: 'New document',
+      newDocumentPlaceholder: 'New document file name',
+      createDocument: 'Create',
       invalidFileName: 'Enter a valid file name.',
       fileExists: 'A file with this name already exists.',
       closeTab: 'Close tab',
       close: 'Close',
       filterFiles: 'Filter files…',
+      clearFilter: 'Clear filter',
       noFiles: 'No Markdown files in this working directory.',
+      noMatches: 'No files match this filter.',
       fileOpenTag: 'Open',
-      noDocuments: 'No open documents. Use + to open an existing file or create a new one.',
-      noDocumentSelected: 'No document selected. Use + or create a new file.',
+      noDocuments: 'No open documents. Use + to open or create a document.',
+      noDocumentSelected: 'No document selected. Use + to open or create a document.',
       loadingDomain: 'Loading document model…',
       loadingWorkspace: 'Preparing documents…',
       loadingEditor: 'Loading Tiptap editor…',
@@ -585,10 +590,6 @@ window.__ModuleLoader__.load({
         gap: 10px; flex-wrap: wrap; min-width: 0; padding: 8px 14px;
         border-bottom: 1px solid var(--dsw-alias-border-l1);
         background: var(--dsw-alias-bg-layer-1); }
-      .dsw-kgd-nav-new { flex: none; display: flex; align-items: center; gap: 6px;
-        flex-wrap: wrap; min-width: 0; }
-      .dsw-kgd-nav-new .dsw-kgd-newfile-input { width: 170px; max-width: 40vw; }
-      .dsw-kgd-nav-new .dsw-kgd-button { width: auto; white-space: nowrap; }
       .dsw-kgd-doclist { flex: 1 1 220px; display: flex; align-items: center; gap: 2px;
         min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 0; }
       .dsw-kgd-doc-add { appearance: none; -webkit-appearance: none; flex: none;
@@ -700,13 +701,11 @@ window.__ModuleLoader__.load({
         color: var(--dsw-alias-label-secondary); font-size: calc(13px * var(--dsw-plaza-font-scale, 1)); line-height: 1.6; }
       .dsw-kgd-state-error { color: var(--dsw-alias-state-error-primary); }
       .dsw-kgd-state-title { color: var(--dsw-alias-label-primary); font-weight: 600; }
-      .dsw-kgd-palette-empty { padding: 16px 12px; color: var(--dsw-alias-label-tertiary);
-        text-align: center; }
-      .dsw-kgd-filepicker-backdrop { position: fixed; inset: 0; z-index: 1200;
+      .dsw-kgd-explorer-backdrop { position: fixed; inset: 0; z-index: 1200;
         display: flex; align-items: center; justify-content: center; padding: 24px;
         box-sizing: border-box; background: rgba(0, 0, 0, 0.35); }
-      .dsw-kgd-filepicker { width: min(420px, calc(100vw - 32px));
-        max-height: min(520px, calc(100vh - 48px)); display: flex; flex-direction: column;
+      .dsw-kgd-explorer { width: min(520px, calc(100vw - 32px));
+        max-height: min(560px, calc(100vh - 48px)); display: flex; flex-direction: column;
         overflow: hidden; border: 0; border-radius: var(--dsw-radius-lg, 12px);
         --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
         --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
@@ -715,36 +714,99 @@ window.__ModuleLoader__.load({
         backdrop-filter: var(--dsw-menu-backdrop-filter, none);
         color: var(--dsw-alias-label-primary);
         box-shadow: var(--dsw-elevation-prominent, 0 12px 40px rgba(0, 0, 0, 0.3));
-        font-family: inherit; font-size: calc(13px * var(--dsw-plaza-font-scale, 1)); line-height: calc(20px * var(--dsw-plaza-font-scale, 1)); }
-      .dsw-kgd-filepicker-head { flex: none; display: flex; align-items: center;
-        justify-content: space-between; gap: 8px; padding: 10px 12px;
-        border-bottom: 0.5px solid var(--dsw-alias-border-l2); }
-      .dsw-kgd-filepicker-title { font-size: calc(13px * var(--dsw-plaza-font-scale, 1)); font-weight: 600; }
-      .dsw-kgd-filepicker-close { appearance: none; -webkit-appearance: none; flex: none;
-        width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
-        border: 0; border-radius: 6px; background: transparent; padding: 0;
-        color: var(--dsw-alias-label-secondary); font-size: calc(16px * var(--dsw-plaza-font-scale, 1)); line-height: 1; cursor: pointer; }
-      .dsw-kgd-filepicker-close:hover { color: var(--dsw-alias-label-primary);
+        font-family: inherit; font-size: calc(13px * var(--dsw-plaza-font-scale, 1)); line-height: 1.5; }
+      .dsw-kgd-explorer-head { flex: none; display: flex; align-items: center; gap: 4px;
+        box-sizing: border-box; height: 38px; padding: 0 6px 0 16px;
+        border-bottom: 0.5px solid var(--dsw-alias-border-l3); }
+      .dsw-kgd-explorer-path { display: flex; flex: 1 1 auto; justify-content: flex-end;
+        min-width: 0; overflow: hidden; white-space: nowrap;
+        font-size: calc(12px * var(--dsw-plaza-font-scale, 1)); line-height: calc(18px * var(--dsw-plaza-font-scale, 1)); }
+      .dsw-kgd-explorer-path[data-clipped] { mask-image: linear-gradient(to right, transparent, black 28px); }
+      .dsw-kgd-explorer-path-text { flex: none; margin-right: auto; }
+      .dsw-kgd-explorer-path-dir { color: var(--dsw-alias-label-tertiary); }
+      .dsw-kgd-explorer-path-name { color: var(--dsw-alias-label-primary); }
+      .dsw-kgd-explorer-tool { appearance: none; -webkit-appearance: none; flex: none;
+        display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+        height: 28px; padding: 0 7px; border: 0; border-radius: var(--dsw-radius-sm, 6px);
+        background: transparent; color: var(--dsw-alias-label-secondary);
+        font: inherit; font-size: calc(12px * var(--dsw-plaza-font-scale, 1)); line-height: 1;
+        white-space: nowrap; cursor: pointer; }
+      .dsw-kgd-explorer-tool svg { flex: none; width: 14px; height: 14px; }
+      .dsw-kgd-explorer-close { display: inline-flex; flex: none; align-items: center; justify-content: center;
+        width: 28px; height: 28px; padding: 6px; border: 0; border-radius: var(--dsw-radius-sm, 6px);
+        background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
+      .dsw-kgd-explorer-close svg { width: 15px; height: 15px; }
+      .dsw-kgd-explorer-tool:hover, .dsw-kgd-explorer-close:hover {
+        color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); }
+      .dsw-kgd-explorer-tool:focus-visible, .dsw-kgd-explorer-close:focus-visible,
+      .dsw-kgd-explorer-clear:focus-visible, .dsw-kgd-explorer-create:focus-visible,
+      .dsw-kgd-tree-action:focus-visible {
+        outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+      .dsw-kgd-explorer-searchbar { flex: none; box-sizing: border-box; padding: 8px 8px 4px; }
+      .dsw-kgd-explorer-searchfield { display: flex; gap: 2px; align-items: center;
+        box-sizing: border-box; height: 30px; padding: 0 8px 0 6px;
+        background: var(--dsw-alias-bg-layer-1);
+        border: 0.5px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-md, 8px); }
+      .dsw-kgd-explorer-searchfield:focus-within { border-color: var(--dsw-alias-state-business-primary); }
+      .dsw-kgd-explorer-searchicon { flex: none; width: 14px; height: 14px;
+        color: var(--dsw-alias-label-secondary); }
+      .dsw-kgd-explorer-searchicon svg { width: 14px; height: 14px; }
+      .dsw-kgd-explorer-clear { display: inline-flex; flex: none; align-items: center; justify-content: center;
+        width: 24px; height: 24px; padding: 4px; border: 0; border-radius: var(--dsw-radius-sm, 6px);
+        background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
+      .dsw-kgd-explorer-clear svg { width: 14px; height: 14px; }
+      .dsw-kgd-explorer-clear:hover { color: var(--dsw-alias-label-primary);
         background: var(--dsw-alias-interactive-bg-hover); }
-      .dsw-kgd-filepicker-search { flex: none; box-sizing: border-box; margin: 8px 12px;
-        padding: 6px 9px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 6px;
-        background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary);
-        font: inherit; font-size: calc(12.5px * var(--dsw-plaza-font-scale, 1)); line-height: calc(19px * var(--dsw-plaza-font-scale, 1)); outline: none; }
-      .dsw-kgd-filepicker-search:focus { border-color: var(--dsw-alias-brand-primary); }
-      .dsw-kgd-filepicker-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 6px 8px; }
-      .dsw-kgd-filepicker-row { appearance: none; -webkit-appearance: none; display: flex;
-        align-items: center; justify-content: space-between; gap: 8px; width: 100%;
-        box-sizing: border-box; border: 0; border-radius: var(--dsw-radius-md, 8px);
-        background: transparent; color: var(--dsw-alias-label-primary);
-        font: inherit; font-size: calc(12.5px * var(--dsw-plaza-font-scale, 1)); line-height: calc(19px * var(--dsw-plaza-font-scale, 1)); text-align: left;
-        padding: 6px 8px; cursor: pointer; }
-      .dsw-kgd-filepicker-row:hover { background: var(--dsw-alias-interactive-bg-hover); }
-      .dsw-kgd-filepicker-row:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary);
-        outline-offset: -2px; }
-      .dsw-kgd-filepicker-row-open { color: var(--dsw-alias-label-secondary); }
-      .dsw-kgd-filepicker-open-tag { flex: none; font-size: calc(10px * var(--dsw-plaza-font-scale, 1)); line-height: calc(15px * var(--dsw-plaza-font-scale, 1));
-        color: var(--dsw-alias-label-tertiary); text-transform: uppercase;
-        letter-spacing: 0.06em; }
+      .dsw-kgd-explorer-searchinput { flex: 1 1 auto; min-width: 0; padding: 0 4px;
+        color: var(--dsw-alias-label-primary); font: inherit;
+        font-size: calc(12.5px * var(--dsw-plaza-font-scale, 1)); line-height: calc(19px * var(--dsw-plaza-font-scale, 1));
+        background: transparent; border: none; outline: none; }
+      .dsw-kgd-explorer-searchinput::placeholder { color: var(--dsw-alias-label-dimmed); }
+      .dsw-kgd-explorer-searchinput::-webkit-search-cancel-button { display: none; }
+      .dsw-kgd-explorer-body { flex: 1 1 auto; min-height: 0; margin-right: 2px;
+        padding: 8px 0 8px 8px; overflow: auto; scrollbar-gutter: stable; }
+      .dsw-kgd-tree-level { margin: 0; padding: 0; list-style: none; }
+      .dsw-kgd-tree-item { margin: 0; padding: 0; }
+      .dsw-kgd-tree-row { display: flex; align-items: center; width: 100%; min-width: 0;
+        border-radius: var(--dsw-radius-md, 8px); }
+      .dsw-kgd-tree-action { display: flex; flex: 1; gap: 6px; align-items: center;
+        min-width: 0; padding: 5px 10px; color: inherit; font: inherit; text-align: left;
+        background: transparent; border: 0; border-radius: var(--dsw-radius-md, 8px); cursor: pointer; }
+      .dsw-kgd-explorer-fileicon { flex: none; color: var(--dsw-static-deepseek-500); }
+      .dsw-kgd-tree-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      .dsw-kgd-explorer-open { flex: none; padding-right: 10px; color: var(--dsw-alias-label-tertiary);
+        font-size: calc(10px * var(--dsw-plaza-font-scale, 1)); line-height: calc(15px * var(--dsw-plaza-font-scale, 1));
+        text-transform: uppercase; letter-spacing: 0.06em; }
+      .dsw-kgd-explorer-match { color: var(--dsw-alias-state-business-primary); background: transparent; }
+      .dsw-kgd-explorer-note { margin: 0; padding: 3px 10px; color: var(--dsw-alias-label-tertiary);
+        font-size: calc(12px * var(--dsw-plaza-font-scale, 1)); line-height: calc(18px * var(--dsw-plaza-font-scale, 1)); }
+      .dsw-kgd-explorer-new { padding-bottom: 2px; }
+      .dsw-kgd-explorer-newrow { display: flex; align-items: center; gap: 6px; min-height: 30px;
+        padding: 0 4px 0 10px; border-bottom: 0.5px solid var(--dsw-alias-border-l3); }
+      .dsw-kgd-explorer-newrow:focus-within { border-bottom-color: var(--dsw-alias-state-business-primary); }
+      .dsw-kgd-explorer-newicon { flex: none; width: 15px; height: 15px;
+        color: var(--dsw-alias-label-tertiary); }
+      .dsw-kgd-explorer-newicon svg { width: 15px; height: 15px; }
+      .dsw-kgd-explorer-input { flex: 1 1 auto; min-width: 0; padding: 0;
+        color: var(--dsw-alias-label-primary); font: inherit;
+        font-size: calc(13px * var(--dsw-plaza-font-scale, 1)); line-height: calc(19px * var(--dsw-plaza-font-scale, 1));
+        background: transparent; border: none; outline: none; }
+      .dsw-kgd-explorer-input::placeholder { color: var(--dsw-alias-label-dimmed); }
+      .dsw-kgd-explorer-create { appearance: none; -webkit-appearance: none; flex: none;
+        padding: 2px 8px; border: 1px solid transparent; border-radius: var(--dsw-radius-sm, 6px);
+        background: transparent; color: var(--dsw-alias-label-secondary); font: inherit;
+        font-size: calc(12px * var(--dsw-plaza-font-scale, 1)); line-height: calc(20px * var(--dsw-plaza-font-scale, 1));
+        cursor: pointer; }
+      .dsw-kgd-explorer-create:hover:not(:disabled) { color: var(--dsw-alias-label-primary);
+        background: var(--dsw-alias-interactive-bg-hover); }
+      .dsw-kgd-explorer-create:disabled { opacity: 0.45; cursor: default; }
+      .dsw-kgd-explorer-error { margin: 0; padding: 3px 10px 4px 31px; color: var(--dsw-alias-state-error-primary);
+        font-size: calc(12px * var(--dsw-plaza-font-scale, 1)); line-height: calc(18px * var(--dsw-plaza-font-scale, 1)); }
+      @media (hover: hover) {
+        .dsw-kgd-tree-row:hover { background: var(--dsw-alias-interactive-bg-hover); }
+        .dsw-kgd-tree-row-current:hover { background: var(--dsw-alias-interactive-bg-active); }
+      }
+      .dsw-kgd-tree-row-current { background: var(--dsw-alias-interactive-bg-active); }
       .dsw-kgd-panel { padding: 2px 0 20px; font-size: calc(12.5px * var(--dsw-plaza-font-scale, 1)); line-height: 1.55;
         color: var(--dsw-alias-label-primary); }
       .dsw-kgd-panel-section { margin-bottom: 16px; }
@@ -1114,70 +1176,264 @@ window.__ModuleLoader__.load({
         selectionToolbar)
     }
 
-    function FilePickerDialog({ files, openIds, onOpen, onClose }) {
+    function iconSymbol(id) {
+      return h('svg', { width: 16, height: 16, 'aria-hidden': 'true', 'data-icon': id },
+        h('use', { href: `#${id}` }))
+    }
+
+    function explorerPathParts(value) {
+      const path = typeof value === 'string' ? value : ''
+      const trimmed = path.replace(/[/\\]+$/, '')
+      if (trimmed === '') return { directory: '', name: path }
+      const cut = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\')) + 1
+      return { directory: trimmed.slice(0, cut), name: trimmed.slice(cut) }
+    }
+
+    function MarkdownFileIcon() {
+      return h('svg', {
+        width: 16,
+        height: 16,
+        viewBox: '0 0 28 28',
+        fill: 'none',
+        className: 'dsw-kgd-explorer-fileicon',
+        'aria-hidden': 'true',
+      },
+        h('path', {
+          d: 'M8.48924 28H19.5108C21.6479 28 22.7165 28 23.5594 27.6509C24.6833 27.1853 25.5762 26.2924 26.0417 25.1685C26.3909 24.3256 26.3909 23.257 26.3909 21.1199V8.79443C26.3909 8.32877 26.3909 8.09593 26.3471 7.87507C26.2887 7.58058 26.173 7.30042 26.0067 7.05048C25.882 6.86303 25.7177 6.69799 25.3893 6.36792L20.0611 1.01354C19.7304 0.681235 19.5651 0.515081 19.3769 0.38885C19.126 0.220541 18.8443 0.103463 18.5481 0.0443412C18.3259 0 18.0915 0 17.6226 0H8.48924C6.35209 0 5.28351 0 4.4406 0.349145C3.31672 0.814671 2.4238 1.70759 1.95828 2.83147C1.60913 3.67438 1.60913 4.74296 1.60913 6.88011V21.1199C1.60913 23.257 1.60913 24.3256 1.95828 25.1685C2.4238 26.2924 3.31672 27.1853 4.4406 27.6509C5.28351 28 6.35209 28 8.48924 28Z',
+          fill: 'currentColor',
+        }),
+        h('path', {
+          d: 'M26.3909 7.37445L19.0525 0V3.77445C19.0525 4.89271 19.0525 5.45184 19.2352 5.89289C19.4788 6.48096 19.946 6.94818 20.5341 7.19176C20.9751 7.37445 21.5342 7.37445 22.6525 7.37445H26.3909Z',
+          fill: 'var(--dsw-static-neutral-00)',
+          fillOpacity: 0.7,
+        }),
+        h('g', {
+          color: 'var(--dsw-static-neutral-00)',
+          transform: 'translate(14 16) scale(1.22) translate(-14 -16)',
+        }, h('path', {
+          d: 'M8.7588 19.5V14.6H9.8998L11.9298 17.932H11.3278L13.3018 14.6H14.4428L14.4568 19.5H13.1828L13.1688 16.539H13.3858L11.9088 19.017H11.2928L9.7738 16.539H10.0398V19.5H8.7588ZM15.4375 19.5V14.6H17.7545C18.2958 14.6 18.7718 14.7003 19.1825 14.901C19.5932 15.1017 19.9128 15.384 20.1415 15.748C20.3748 16.112 20.4915 16.546 20.4915 17.05C20.4915 17.5493 20.3748 17.9833 20.1415 18.352C19.9128 18.716 19.5932 18.9983 19.1825 19.199C18.7718 19.3997 18.2958 19.5 17.7545 19.5H15.4375ZM16.8235 18.394H17.6985C17.9785 18.394 18.2212 18.3427 18.4265 18.24C18.6365 18.1327 18.7998 17.9787 18.9165 17.778C19.0332 17.5727 19.0915 17.33 19.0915 17.05C19.0915 16.7653 19.0332 16.5227 18.9165 16.322C18.7998 16.1213 18.6365 15.9697 18.4265 15.867C18.2212 15.7597 17.9785 15.706 17.6985 15.706H16.8235V18.394Z',
+          fill: 'currentColor',
+        })))
+    }
+
+    function highlightFileName(name, query) {
+      const needle = query.trim().toLowerCase()
+      if (needle === '') return name
+      const lower = name.toLowerCase()
+      const parts = []
+      let at = 0
+      let index = lower.indexOf(needle, at)
+      while (index >= 0) {
+        if (index > at) parts.push(name.slice(at, index))
+        parts.push(h('mark', {
+          key: index,
+          className: 'dsw-kgd-explorer-match',
+        }, name.slice(index, index + needle.length)))
+        at = index + needle.length
+        index = lower.indexOf(needle, at)
+      }
+      if (at < name.length) parts.push(name.slice(at))
+      return parts.length === 0 ? name : parts
+    }
+
+    function DocumentExplorer({ directory, files, openIds, activeId, onOpen, onCreate, onClose }) {
       const [query, setQuery] = useState('')
-      const inputRef = useRef(null)
+      const [creating, setCreating] = useState(false)
+      const [draft, setDraft] = useState('')
+      const [error, setError] = useState(null)
+      const searchRef = useRef(null)
+      const draftRef = useRef(null)
+      const currentRef = useRef(null)
+      const pathRef = useRef(null)
+      const pathTextRef = useRef(null)
+
       useEffect(() => {
-        inputRef.current?.focus()
+        if (creating) draftRef.current?.focus()
+        else searchRef.current?.focus()
+      }, [creating])
+      useEffect(() => {
+        if (typeof currentRef.current?.scrollIntoView === 'function') {
+          currentRef.current.scrollIntoView({ block: 'nearest' })
+        }
       }, [])
+      useEffect(() => {
+        const outer = pathRef.current
+        const inner = pathTextRef.current
+        if (outer === null || inner === null) return undefined
+        const apply = () => outer.toggleAttribute('data-clipped', inner.offsetWidth > outer.clientWidth)
+        apply()
+        if (typeof ResizeObserver === 'undefined') return undefined
+        const observer = new ResizeObserver(apply)
+        observer.observe(outer)
+        observer.observe(inner)
+        return () => observer.disconnect()
+      }, [directory])
       useEffect(() => {
         const onKeyDown = (event) => {
           if (event.key !== 'Escape') return
           event.preventDefault()
+          if (creating) {
+            setCreating(false)
+            setDraft('')
+            setError(null)
+            return
+          }
           onClose()
         }
         window.addEventListener('keydown', onKeyDown)
         return () => window.removeEventListener('keydown', onKeyDown)
-      }, [onClose])
+      }, [creating, onClose])
+
+      const toggleCreate = () => {
+        if (creating) {
+          setCreating(false)
+          setDraft('')
+          setError(null)
+          return
+        }
+        setCreating(true)
+        setError(null)
+      }
+      const submitCreate = () => {
+        const message = onCreate(draft)
+        if (typeof message === 'string' && message !== '') {
+          setError(message)
+          return
+        }
+        setError(null)
+      }
       const normalized = query.trim().toLowerCase()
       const visible = normalized === ''
         ? files
         : files.filter((file) => file.name.toLowerCase().includes(normalized))
+      const pathParts = explorerPathParts(directory)
+      const noFilesMessage = normalized === '' || files.length === 0 ? en.noFiles : en.noMatches
+
       return h('div', {
-        className: 'dsw-kgd-filepicker-backdrop',
+        className: 'dsw-kgd-explorer-backdrop',
         onMouseDown: (event) => {
           if (event.target === event.currentTarget) onClose()
         },
       },
         h('div', {
-          className: 'dsw-kgd-filepicker',
+          className: 'dsw-kgd-explorer',
           role: 'dialog',
           'aria-modal': 'true',
-          'aria-label': en.openExistingFile,
+          'aria-label': en.openOrCreateDocument,
         },
-          h('div', { className: 'dsw-kgd-filepicker-head' },
-            h('div', { className: 'dsw-kgd-filepicker-title' }, en.openExistingFile),
+          h('div', { className: 'dsw-kgd-explorer-head' },
+            h('span', {
+              ref: pathRef,
+              className: 'dsw-kgd-explorer-path',
+              title: directory,
+            },
+              h('span', { ref: pathTextRef, className: 'dsw-kgd-explorer-path-text' },
+                pathParts.directory !== ''
+                  ? h('span', { className: 'dsw-kgd-explorer-path-dir' }, pathParts.directory)
+                  : null,
+                h('span', { className: 'dsw-kgd-explorer-path-name' }, pathParts.name))),
             h('button', {
               type: 'button',
-              className: 'dsw-kgd-filepicker-close',
-              'aria-label': en.close,
+              className: 'dsw-kgd-explorer-tool',
+              title: en.newDocument,
+              'aria-label': en.newDocument,
+              'aria-expanded': creating ? 'true' : 'false',
+              onClick: toggleCreate,
+            },
+              iconSymbol('dsw-icon-plus-outline-regular'),
+              h('span', null, en.newDocument)),
+            h('button', {
+              type: 'button',
+              className: 'dsw-kgd-explorer-close',
               title: en.close,
+              'aria-label': en.close,
               onClick: onClose,
-            }, '×')),
-          h('input', {
-            ref: inputRef,
-            type: 'search',
-            className: 'dsw-kgd-filepicker-search',
-            placeholder: en.filterFiles,
-            'aria-label': en.filterFiles,
-            value: query,
-            spellCheck: false,
-            onChange: (event) => setQuery(event.target.value),
-          }),
-          h('div', { className: 'dsw-kgd-filepicker-list' },
+            }, iconSymbol('dsw-icon-close-outline-regular'))),
+          h('div', { className: 'dsw-kgd-explorer-searchbar' },
+            h('div', { className: 'dsw-kgd-explorer-searchfield' },
+              h('span', { className: 'dsw-kgd-explorer-searchicon' },
+                iconSymbol('dsw-icon-search-outline-regular')),
+              h('input', {
+                ref: searchRef,
+                type: 'search',
+                className: 'dsw-kgd-explorer-searchinput',
+                placeholder: en.filterFiles,
+                'aria-label': en.filterFiles,
+                value: query,
+                spellCheck: false,
+                onChange: (event) => setQuery(event.target.value),
+              }),
+              query !== ''
+                ? h('button', {
+                    type: 'button',
+                    className: 'dsw-kgd-explorer-clear',
+                    title: en.clearFilter,
+                    'aria-label': en.clearFilter,
+                    onClick: () => {
+                      setQuery('')
+                      searchRef.current?.focus()
+                    },
+                  }, iconSymbol('dsw-icon-close-outline-regular'))
+                : null)),
+          h('div', { className: 'dsw-kgd-explorer-body' },
+            creating
+              ? h('div', { className: 'dsw-kgd-explorer-new' },
+                  h('form', {
+                    className: 'dsw-kgd-explorer-newrow',
+                    onSubmit: (event) => {
+                      event.preventDefault()
+                      submitCreate()
+                    },
+                  },
+                    h('span', { className: 'dsw-kgd-explorer-newicon' },
+                      iconSymbol('dsw-icon-plus-outline-regular')),
+                    h('input', {
+                      ref: draftRef,
+                      type: 'text',
+                      className: 'dsw-kgd-explorer-input',
+                      placeholder: en.newDocumentPlaceholder,
+                      'aria-label': en.newDocumentPlaceholder,
+                      value: draft,
+                      spellCheck: false,
+                      onChange: (event) => {
+                        setDraft(event.target.value)
+                        if (error !== null) setError(null)
+                      },
+                    }),
+                    h('button', {
+                      type: 'submit',
+                      className: 'dsw-kgd-explorer-create',
+                      disabled: draft.trim() === '',
+                    }, en.createDocument)),
+                  error !== null
+                    ? h('div', { className: 'dsw-kgd-explorer-error', role: 'alert' }, error)
+                    : null)
+              : null,
             visible.length === 0
-              ? h('div', { className: 'dsw-kgd-palette-empty' }, en.noFiles)
-              : visible.map((file) => h('button', {
-                  key: file.id,
-                  type: 'button',
-                  className: cx('dsw-kgd-filepicker-row',
-                    openIds.has(file.id) && 'dsw-kgd-filepicker-row-open'),
-                  onClick: () => onOpen(file.id),
-                },
-                  h('span', null, file.name),
-                  openIds.has(file.id)
-                    ? h('span', { className: 'dsw-kgd-filepicker-open-tag' }, en.fileOpenTag)
-                    : null)))))
+              ? h('div', { className: 'dsw-kgd-explorer-note' }, noFilesMessage)
+              : h('ul', { className: 'dsw-kgd-tree-level' },
+                  visible.map((file) => {
+                    const current = file.id === activeId
+                    const open = openIds.has(file.id)
+                    return h('li', { key: file.id, className: 'dsw-kgd-tree-item' },
+                      h('div', {
+                        className: cx('dsw-kgd-tree-row', current && 'dsw-kgd-tree-row-current'),
+                      },
+                        h('button', {
+                          ref: current ? currentRef : undefined,
+                          type: 'button',
+                          className: 'dsw-kgd-tree-action',
+                          title: file.name,
+                          'aria-current': current ? 'true' : undefined,
+                          onClick: () => onOpen(file.id),
+                        },
+                          MarkdownFileIcon(),
+                          h('span', { className: 'dsw-kgd-tree-name' },
+                            highlightFileName(file.name, query))),
+                        open
+                          ? h('span', { className: 'dsw-kgd-explorer-open' }, en.fileOpenTag)
+                          : null))
+                  })))))
     }
 
     // ---------------------------------------------------------------------
@@ -1192,11 +1448,10 @@ window.__ModuleLoader__.load({
         plaza,
         onChange,
       })
-      const [newFileName, setNewFileName] = useState('')
       const [notice, setNotice] = useState(null)
       const [dragDocId, setDragDocId] = useState(null)
       const [dropHint, setDropHint] = useState(null)
-      const [filePickerOpen, setFilePickerOpen] = useState(false)
+      const [explorerOpen, setExplorerOpen] = useState(false)
       const navObserverRef = useRef(null)
       const navRef = React.useCallback((node) => {
         if (navObserverRef.current !== null) {
@@ -1321,7 +1576,7 @@ window.__ModuleLoader__.load({
       const docs = domain.documents.listDocuments(workspace)
       const allFiles = Object.values(workspace.documents ?? {})
         .map((doc) => ({ id: doc.id, name: domain.documents.documentFileName(doc) }))
-        .sort((left, right) => left.name.localeCompare(right.name))
+        .sort((left, right) => fileNameCollator.compare(left.name, right.name))
       const activeDoc = workspace.activeDocumentId === null
         ? null
         : (workspace.documents[workspace.activeDocumentId] ?? null)
@@ -1411,15 +1666,13 @@ window.__ModuleLoader__.load({
       const updateMarkdown = (id, markdown) => {
         store.update((current) => domain.documents.setDocumentMarkdown(current, id, markdown, nowIso()))
       }
-      const createFile = () => {
-        const id = domain.documents.normalizeDocumentFileId(newFileName)
+      const createDocument = (name) => {
+        const id = domain.documents.normalizeDocumentFileId(name)
         if (id === '') {
-          setNotice(en.invalidFileName)
-          return
+          return en.invalidFileName
         }
         if (workspace.documents[id] !== undefined) {
-          setNotice(en.fileExists)
-          return
+          return en.fileExists
         }
         const cardId = plaza?.cards?.createId?.()
         store.update((current) => domain.documents.addDocument(current, {
@@ -1429,43 +1682,23 @@ window.__ModuleLoader__.load({
           ...(typeof cardId === 'string' ? { meta: { cardId } } : {}),
         }, nowIso()))
         store.flush()
-        setNewFileName('')
+        setExplorerOpen(false)
+        return null
       }
       const openFileTab = (id) => {
         selectDocument(id)
-        setFilePickerOpen(false)
+        setExplorerOpen(false)
       }
-      const openExistingButton = h('button', {
+      const openExplorerButton = h('button', {
         type: 'button',
         className: 'dsw-kgd-doc-add',
-        title: en.openExistingFile,
-        'aria-label': en.openExistingFile,
-        onClick: () => setFilePickerOpen(true),
+        title: en.openOrCreateDocument,
+        'aria-label': en.openOrCreateDocument,
+        onClick: () => setExplorerOpen(true),
       }, '+')
 
       return h('div', { className: 'dsw-kgd' },
         h('nav', { ref: navRef, className: 'dsw-kgd-nav', 'aria-label': en.documents },
-          h('div', { className: 'dsw-kgd-nav-new' },
-            h('input', {
-              type: 'text',
-              className: 'dsw-kgd-input dsw-kgd-newfile-input',
-              value: newFileName,
-              placeholder: en.newFileName,
-              'aria-label': en.newFileName,
-              spellCheck: false,
-              onChange: (event) => setNewFileName(event.target.value),
-              onKeyDown: (event) => {
-                if (event.key !== 'Enter') return
-                event.preventDefault()
-                createFile()
-              },
-            }),
-            h('button', {
-              type: 'button',
-              className: 'dsw-kgd-button dsw-kgd-newfile-button',
-              disabled: newFileName.trim() === '',
-              onClick: createFile,
-            }, en.createFile)),
           h('div', { className: 'dsw-kgd-doclist', role: 'tablist', 'aria-label': en.documents },
             docs.length === 0
               ? h('div', { className: 'dsw-kgd-note', style: { padding: '8px' } }, en.noDocuments)
@@ -1505,7 +1738,7 @@ window.__ModuleLoader__.load({
                       onDragStart: (event) => event.preventDefault(),
                       onClick: () => closeDocumentById(doc.id),
                     }, '×'))
-                }), openExistingButton)),
+                }), openExplorerButton)),
         h('main', { className: 'dsw-kgd-main' },
           activeDoc === null
             ? h('div', { className: 'dsw-kgd-state' }, en.noDocumentSelected)
@@ -1521,12 +1754,15 @@ window.__ModuleLoader__.load({
                 onOpenEntity: openEntityById,
               })),
         notice !== null ? h('div', { className: 'dsw-kgd-toast', role: 'status' }, notice) : null,
-        filePickerOpen
-          ? h(FilePickerDialog, {
+        explorerOpen
+          ? h(DocumentExplorer, {
+              directory: workspace.workingDirectory ?? '',
               files: allFiles,
               openIds: new Set(docs.map((doc) => doc.id)),
+              activeId: workspace.activeDocumentId,
               onOpen: openFileTab,
-              onClose: () => setFilePickerOpen(false),
+              onCreate: createDocument,
+              onClose: () => setExplorerOpen(false),
             })
           : null)
     }

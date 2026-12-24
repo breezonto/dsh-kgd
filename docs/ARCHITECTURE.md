@@ -161,13 +161,15 @@ Pure configuration helper:
   parses each Markdown file into a document, and applies the record's
   `documentOrder`/`activeDocumentId`. `documentOrder` contains only the open
   tabs; `workspace.documents` still contains every file in the directory.
-- **DocumentCanvas**: a top row above the editor with a new-file input +
-  **New file** button, a **+** button at the right end of the tab row that
-  opens an existing file from the
-  working directory, and filename-only open-document tabs (drag-reorder,
-  close), then the `DocumentEditor`. The + opens a `FilePickerDialog` listing
-  `workspace.documents`; closing a tab removes it from `documentOrder` but
-  leaves the file. The
+- **DocumentCanvas**: a top row above the editor with filename-only
+  open-document tabs (drag-reorder, close) and a **+** button at the right end
+  of the tab row, then the `DocumentEditor`. The + opens `DocumentExplorer`, a
+  chat-session-style workspace file explorer over `workspace.documents`:
+  working-directory path in the header, filter with match highlighting,
+  Markdown file rows with the chat-session Files tree styling, an open marker,
+  and an inline **New document** row. Selecting a file opens it as a tab;
+  creating a document assigns a Card id and opens it as a tab. Closing a tab
+  removes it from `documentOrder` but leaves the file. The
   formatting toolbar is a
   floating selection popup owned by the editor; the active document's
   title/metadata header is only in the right-side panel.

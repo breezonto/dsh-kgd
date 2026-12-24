@@ -1,8 +1,9 @@
 # REQ-19 — Open existing Markdown file from the tab row
 
 > The browser-local file picker design was superseded by
-> [REQ-20](REQ-20.md): the + button now opens an in-app picker for files in the
-> working directory, and tabs represent open files.
+> [REQ-20](REQ-20.md) (the + button now works over files in the working
+> directory and tabs represent open files) and [REQ-24](REQ-24.md) (the
+> picker UI is replaced by the chat-session-style workspace file explorer).
 
 ## Summary
 

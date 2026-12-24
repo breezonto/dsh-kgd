@@ -20,10 +20,11 @@ current behavior and the unanswered questions are recorded in
 ## What it adds
 
 - An **Ontology Documents** tab in Plaza with:
-  - a **top row above the editor** with a new-file input + **New file** button
-    and open-document tabs (filename only, like Plaza's tabs: drag to reorder,
-    `×` to close). A **+** button at the right end of the tab row opens an
-    existing `.md` file from the working directory;
+  - a **top row above the editor** with open-document tabs (filename only,
+    like Plaza's tabs: drag to reorder, `×` to close). A **+** button at the
+    right end of the tab row opens a chat-session-style **workspace file
+    explorer** for the working directory, where an existing `.md` file can be
+    opened or a new document created;
   - a **selection toolbar** that pops up near selected text in the editor
     (heading selector, B/I/U/S, lists, quote, code, undo/redo);
   - a **Working directory** path field in the right-side panel;
@@ -73,12 +74,13 @@ current behavior and the unanswered questions are recorded in
 3. Open Plaza and choose **+ → Ontology Documents**.
 4. A new tab uses the default working directory (`documents/`), which ships
    the 14 former mock entities as Markdown files. Click **+** at the right end
-   of the tab row to pick an
-   existing `.md` file from that directory; it opens as a tab. Type a name in
-   the top-row **New file name** field and click **New file** to create and
-   open a file. Drag a tab left/right to reorder it; click its `×` to close
-   the tab while keeping its file. Delete a file from the right-side panel.
-   Select text in the editor to pop up the formatting toolbar.
+   of the tab row to open the workspace file explorer. It shows the working
+   directory's path, a filter field, and the `.md` files as a tree-style list;
+   click a file to open it as a tab. Click **New document** in the explorer
+   header, enter a name, and press **Create** (or Enter) to create and open a
+   new file. Drag a tab left/right to reorder it; click its `×` to close the
+   tab while keeping its file. Delete a file from the right-side panel. Select
+   text in the editor to pop up the formatting toolbar.
 5. In the editor, press **Ctrl+Enter** to open Plaza's shared search. Use
    **↑/↓**, **Enter**, and **Esc**; filter with **All / Entities / Cards /
    Classes**. Results include KGD document Cards, KGV entities/classes, and
@@ -221,11 +223,12 @@ covered by the Node harness; see
 - [`docs/requirements/REQ-16.md`](docs/requirements/REQ-16.md) — file-backed working-directory documents.
 - [`docs/requirements/REQ-17.md`](docs/requirements/REQ-17.md) — remove the toolbar Search button.
 - [`docs/requirements/REQ-18.md`](docs/requirements/REQ-18.md) — selection-popup formatting toolbar.
-- [`docs/requirements/REQ-19.md`](docs/requirements/REQ-19.md) — initial open-existing-file picker design (superseded by REQ-20).
-- [`docs/requirements/REQ-20.md`](docs/requirements/REQ-20.md) — open-tabs model, tab close, and working-directory file picker.
+- [`docs/requirements/REQ-19.md`](docs/requirements/REQ-19.md) — initial open-existing-file picker design (superseded by REQ-20 and REQ-24).
+- [`docs/requirements/REQ-20.md`](docs/requirements/REQ-20.md) — open-tabs model and tab close; original working-directory picker (explorer UI superseded by REQ-24).
 - [`docs/requirements/REQ-21.md`](docs/requirements/REQ-21.md) — right panel starts below the document tabs bar.
 - [`docs/requirements/REQ-22.md`](docs/requirements/REQ-22.md) — follow Plaza's font-size setting.
 - [`docs/requirements/REQ-23.md`](docs/requirements/REQ-23.md) — Card identity, shared context/search, and right-panel layout.
+- [`docs/requirements/REQ-24.md`](docs/requirements/REQ-24.md) — chat-session-style workspace file explorer from the tab-row + button.
 
 ## Known limitations
 

@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-kgd",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "private": true,
   "type": "module",
   "description": "File-backed Tiptap Markdown document editor for a working directory of Markdown files, with ontology classes, Ctrl+Enter entity/class search, and document-reference relationships.",

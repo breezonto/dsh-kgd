@@ -33,6 +33,7 @@
 | 23 | Keep files in the working directory when closing tabs; tab × closes, right-panel delete deletes, and + lists/reopens working-directory files. | ✅ (REQ-20) |
 | 24 | Start the right-side editor panel below the document tabs bar so it does not occlude the tabs or +. | ✅ (REQ-21) |
 | 25 | Represent every document as a Plaza Card, use Plaza's shared context/search, and unify the right-panel section order. | ✅ (REQ-23) |
+| 26 | Remove the new-file control from the tab row; **+** opens a chat-session-style workspace file explorer to open an existing document or create a new one. | ✅ (REQ-24) |
 
 ## Non-functional requirements
 

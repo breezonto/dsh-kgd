@@ -10,12 +10,11 @@ editor for a working directory of Markdown files, with a
 Ctrl+Enter entity/class search context menu and document-reference
 relationships. Each file is one entity document with frontmatter metadata.
 Each document is also a Plaza **Card** (`CD` + numeric id in frontmatter).
-Its filename-only document tabs and a new-file control sit in a row above the
-editor; the formatting toolbar pops up near selected text, and the Working
-directory field is in the right-side editor panel. The tab row shows the
-currently **open** files; **+** opens an existing file from the working
-directory from the right end of the tab row, and **×** closes a tab without
-deleting the file.
+Its filename-only document tabs sit in a row above the editor; the formatting
+toolbar pops up near selected text, and the Working directory field is in the
+right-side editor panel. The tab row shows the currently **open** files; **×**
+closes a tab without deleting the file. **+** at the right end of the tab row
+opens the workspace file explorer described below.
 
 ## Critical DSH constraints (do not re-learn these the hard way)
 
@@ -76,12 +75,26 @@ deleting the file.
     values (`label`, `iri`, `aliases`, `classes`, `description`, timestamps);
     the Tiptap body excludes frontmatter. Ontology **classes** remain built-in
     in `src/client.graph.js`; do not re-add a hard-coded entity list there.
-13. **The + at the right end of the tab row opens an existing working-directory
-    `.md` file.** It shows a dialog over `workspace.documents` (all files in
-    the working directory),
-    marks already-open files, and calls `activateDocument` to append a closed
-    file to `documentOrder` and make it active. Keep file context tied to
-    `workingDirectory`; the picker is not a browser-local upload.
+13. **The + at the right end of the tab row opens a chat-session-style
+    workspace file explorer.** The dialog lists all of `workspace.documents`
+    with the chat-session Files tree's styling and logic: directory path in
+    the header, a filter field with match highlighting, 16px Markdown file
+    glyphs, numeric natural name order, hover/current fills, and an open
+    marker. Selecting a file calls `activateDocument` to append a closed file
+    to `documentOrder` and make it active. The header's **New document**
+    control reveals an inline create row; creating adds a Plaza Card id through
+    `plaza.cards.createId()`, calls `addDocument`, and opens the new tab.
+    Invalid names and duplicates are reported inline in the explorer. There is
+    no new-file input in the tab row, and file context stays tied to
+    `workingDirectory`; the explorer is not a browser-local upload.
+
+    The row/icon/search CSS is copied from the chat-session explorer
+    (`ui-sidebar-files` FileTree and FilesBody) using the same DSH tokens:
+    `--dsw-radius-md`, `--dsw-alias-interactive-bg-hover`,
+    `--dsw-alias-interactive-bg-active`, `--dsw-alias-border-l3/l4`, and the
+    global product-icon sprite (`dsw-icon-*`). The Markdown glyph is copied
+    from `ui-primitives` `FileTypeIcon`. Keep the shell dialog-compatible; do
+    not import Harness Client packages or re-add a tab-row new-file control.
 14. **The right panel starts below the document tab bar.** Plaza's canvas
     provider contract includes `registerPanelInset`; KGD measures its
     `.dsw-kgd-nav` height with a `ResizeObserver` and reports it so Plaza's
@@ -113,7 +126,7 @@ deleting the file.
 | File | Purpose |
 |---|---|
 | `index.js` | Host half: registers the `kgd` Plaza provider + `kgdTransform` and serves `/api/kgd` file CRUD for the working directory. |
-| `src/client.js` | Browser entry: React canvas/editor, workspace store, Tiptap CDN loader, search palette, registration. |
+| `src/client.js` | Browser entry: React canvas/editor, workspace store, workspace file explorer, Tiptap CDN loader, shared-search adapter, registration. |
 | `src/client.graph.js` | Chunk: built-in ontology classes + graph-database factory + ranked search (entities come from files). |
 | `src/client.documents.js` | Chunk: document model, Markdown-file frontmatter parsing/serialization, reference extraction, relationship graph, workspace operations. |
 | `src/client.editor.js` | Chunk: Tiptap extension configuration and ProseMirror reference-insertion content. |

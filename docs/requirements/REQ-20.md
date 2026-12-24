@@ -1,5 +1,10 @@
 # REQ-20 — Open tabs are files; + opens existing working-directory files
 
+> The picker UI and its standalone new-file input were superseded by
+> [REQ-24](REQ-24.md): **+** opens a chat-session-style workspace file
+> explorer, and documents are created from that explorer. The open-tabs file
+> model and tab-close behavior below remain current.
+
 ## Summary
 
 Make the document tab bar represent **open files**, not every file in the

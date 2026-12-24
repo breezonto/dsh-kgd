@@ -70,15 +70,15 @@ No browser render test is included. Verify the live view in the Web GUI.
 
 ## Manual test checklist
 
-1. Open **Plaza → + → Ontology Documents**. The row above the editor shows a
-   **New file name** input, a **New file** button, a **+** button, and the open
-   document tabs. Tabs show only filenames, and no **Document for entity**
-   label or picker is present. Use **+** to open any of the 14 default
+1. Open **Plaza → + → Ontology Documents**. The row above the editor shows the
+   open document tabs and a **+** button; there is no new-file input. Tabs show
+   only filenames, and no **Document for entity** label or picker is present.
+   Use **+** to open the workspace file explorer and open any of the 14 default
    `documents/` files.
 2. Open the right-side editor panel. Its **Working directory** field shows the
    plugin's absolute `documents/` path. Apply a different existing directory
    (for example a temporary folder containing `.md` files) and confirm the
-   working directory's files are listed by the **+** picker (switching
+   working directory's files are listed by the **+** explorer (switching
    directories closes the current tabs); apply the default path again.
    Confirm the right panel and its collapsed rail start below the document
    tabs bar and do not cover the tabs or **+**. Confirm the panel order is
@@ -87,12 +87,15 @@ No browser render test is included. Verify the live view in the Web GUI.
 3. Click another document tab. Its bound entity metadata, title, and Markdown
    body change (metadata comes from the file frontmatter and is shown in the
    right panel; the file also has a `CD...` Card ID in frontmatter).
-4. Enter a name in **New file name** and click **New file**. Confirm a new
-   `<name>.md` appears in the working directory, a tab is added and selected,
-   and editing it saves the frontmatter + body back to the file.
-   Click the **+** button at the right end of the tab row, choose a closed `.md` file from the
-   working directory, and confirm it opens as the selected tab. Open files are
-   marked in the picker.
+4. Click **New document** in the explorer header, enter a name, and click
+   **Create**. Confirm a new `<name>.md` appears in the working directory, a tab
+   is added and selected, and editing it saves the frontmatter + body back to
+   the file. Confirm invalid or duplicate names show the inline explorer error.
+   Click the **+** button at the right end of the tab row, choose a closed
+   `.md` file from the working directory, and confirm it opens as the selected
+   tab. Open files carry the **Open** marker; the active file is highlighted.
+   The explorer rows, header path, file glyphs, and filter field should match
+   the chat-session workspace Files explorer's styling.
 5. Press **Ctrl+Enter** in the editor. Plaza's shared search palette opens;
    type `person` and confirm the `Person` class and KGD document Cards such as
    Ada Lovelace appear. If a Workbench or KGV tab has data loaded, confirm its
