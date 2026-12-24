@@ -125,6 +125,13 @@ opens the workspace file explorer described below.
 18. **Right-panel section order is fixed:** Card data (Markdown source), then
     collapsible Metadata, then collapsible Relationships & properties. Keep
     new fields in one of those sections.
+19. **The document editor centers beside Plaza's right panel.** Plaza sets
+    `--dsw-plaza-editor-overlap` on the canvas wrapper (zero folded, otherwise
+    the open panel width minus the 34px canvas gutter). KGD uses it as
+    `margin-right` on `.dsw-kgd-editor-scroll` with a 0.16s ease transition
+    matching Plaza's panel slide, so the centered page moves with the panel and
+    stays within the remaining width. Do not hardcode the panel width or read
+    Plaza's editor DOM.
 
 ## Where things live
 

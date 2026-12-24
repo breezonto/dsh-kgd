@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-kgd",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "private": true,
   "type": "module",
   "description": "File-backed Tiptap Markdown document editor for the Plaza workspace, with ontology classes, Ctrl+Enter entity/class search, and document-reference relationships.",

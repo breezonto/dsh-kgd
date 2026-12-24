@@ -665,7 +665,12 @@ window.__ModuleLoader__.load({
       .dsw-kgd-heading-select { width: auto; min-width: 88px; padding: 1px 4px;
         font-size: calc(11.5px * var(--dsw-plaza-font-scale, 1)); line-height: calc(20px * var(--dsw-plaza-font-scale, 1)); }
       .dsw-kgd-editor-scroll { flex: 1; min-width: 0; min-height: 0; overflow-y: auto;
-        padding: 26px clamp(18px, 5vw, 64px) 64px; }
+        padding: 26px clamp(18px, 5vw, 64px) 64px;
+        margin-right: var(--dsw-plaza-editor-overlap, 0px);
+        transition: margin-right 0.16s ease; }
+      @media (prefers-reduced-motion: reduce) {
+        .dsw-kgd-editor-scroll { transition: none; }
+      }
       .dsw-kgd-editor-page { max-width: 820px; margin: 0 auto; }
       .dsw-kgd-content .ProseMirror { outline: none; min-height: 300px; font-size: calc(14px * var(--dsw-plaza-font-scale, 1));
         line-height: 1.7; color: var(--dsw-alias-label-primary); caret-color: var(--dsw-alias-label-primary); }

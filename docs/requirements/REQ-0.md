@@ -35,6 +35,7 @@
 | 25 | Represent every document as a Plaza Card, use Plaza's shared context/search, and unify the right-panel section order. | ✅ (REQ-23) |
 | 26 | Remove the new-file control from the tab row; **+** opens a chat-session-style workspace file explorer to open an existing document or create a new one. | ✅ (REQ-24) |
 | 27 | Inherit the workspace from Plaza settings instead of owning a working-directory setting; remove the right-panel path field. | ✅ (REQ-25) |
+| 28 | Keep the document editing region horizontally centered in the space left of Plaza's right panel, moving smoothly with the panel's open/hide transition. | ✅ (REQ-26) |
 
 ## Non-functional requirements
 

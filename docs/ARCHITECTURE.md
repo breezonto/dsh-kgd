@@ -176,7 +176,9 @@ Pure configuration helper:
   title/metadata header is only in the right-side panel.
   It measures the `.dsw-kgd-nav` height and reports it through Plaza's
   `registerPanelInset` callback so the right-side panel/rail start below the
-  tab bar.
+  tab bar. The editing scroll region reserves Plaza's
+  `--dsw-plaza-editor-overlap` as a right margin and transitions it with the
+  panel, keeping the centered document page in the remaining visible space.
 - **DocumentEditor**: loads Tiptap, constructs the editor with
   `contentType: 'markdown'`, owns the formatting toolbar (a fixed-position
   popup shown near a non-empty selection while the editor is focused), and owns the

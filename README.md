@@ -28,6 +28,8 @@ current behavior and the unanswered questions are recorded in
   - a **selection toolbar** that pops up near selected text in the editor
     (heading selector, B/I/U/S, lists, quote, code, undo/redo);
   - a **Tiptap Markdown editor** in the main area;
+  - the editing page stays horizontally centered in the space left of Plaza's
+    right-side panel and moves smoothly with the panel's open/hide transition;
   - **Plaza's shared search palette**, opened with **Ctrl+Enter** (or
     Meta+Enter on macOS). It searches entities and Cards registered by all
     Plaza views (KGD Cards, KGV entities/classes, Workbench Cards) with
@@ -233,6 +235,7 @@ otherwise from `../../assets/plaza-example-workspace`.
 - [`docs/requirements/REQ-23.md`](docs/requirements/REQ-23.md) — Card identity, shared context/search, and right-panel layout.
 - [`docs/requirements/REQ-24.md`](docs/requirements/REQ-24.md) — chat-session-style workspace file explorer from the tab-row + button.
 - [`docs/requirements/REQ-25.md`](docs/requirements/REQ-25.md) — inherit the Plaza workspace; remove KGD's own working directory.
+- [`docs/requirements/REQ-26.md`](docs/requirements/REQ-26.md) — document editing region centers beside and follows the Plaza right panel.
 
 ## Known limitations
 
