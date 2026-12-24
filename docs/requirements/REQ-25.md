@@ -34,8 +34,9 @@ configuration files live together and prevents per-tab staleness.
   Markdown, but that route now inherits the path from Plaza. KGD does not own a
   workspace.
 - A document is still one flat `<id>.md` file at the workspace root. Other
-  workspace files (card albums, graph configurations, raw RDF, images) are
-  ignored by the document loader.
+  workspace files (card configurations, graph configurations, and other
+  non-Markdown files) are ignored by the document loader. Raw card images,
+  PDFs, and RDF sources can live outside the workspace.
 
 ## Acceptance criteria
 
