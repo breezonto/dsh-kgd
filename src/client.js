@@ -589,11 +589,14 @@ window.__ModuleLoader__.load({
     // ---------------------------------------------------------------------
     const styles = h('style', null, `
       .dsw-kgd { position: absolute; inset: 0; display: flex; flex-direction: column;
-        min-width: 0; overflow: hidden;
+        min-width: 0; overflow: visible;
         background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary);
         font-family: var(--dsw-font, inherit); }
+      /* Extend the tab bar over Plaza's permanent rail gutter so the strip
+         above the editor/rail is filled while the right panel is open. */
       .dsw-kgd-nav { flex: none; display: flex; flex-direction: row; align-items: center;
-        gap: 10px; flex-wrap: wrap; min-width: 0; padding: 8px 14px;
+        gap: 10px; flex-wrap: wrap; min-width: 0; width: calc(100% + var(--dsw-plaza-editor-rail-width, 34px));
+        box-sizing: border-box; padding: 8px 14px;
         border-bottom: 1px solid var(--dsw-alias-border-l1);
         background: var(--dsw-alias-bg-layer-1); }
       .dsw-kgd-doclist { flex: 1 1 220px; display: flex; align-items: center; gap: 2px;

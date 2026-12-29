@@ -110,7 +110,10 @@ opens the workspace file explorer described below.
     `.dsw-kgd-nav` height with a `ResizeObserver` and reports it so Plaza's
     `dsw-plaza-editor` panel and rail do not cover the tabs bar. The panel's
     height is naturally `body height - inset` (top inset, bottom 0). Do not
-    hard-code a tab-bar height.
+    hard-code a tab-bar height. The nav also extends by Plaza's
+    `--dsw-plaza-editor-rail-width` so its background and bottom border fill
+    the rail gutter above the panel; keep that gutter filled when changing the
+    tab-bar layout.
 15. **Text scales with Plaza's font-size setting.** Every numeric px
     `font-size` and `line-height` in KGD CSS uses
     `calc(<px> * var(--dsw-plaza-font-scale, 1))`. Keep new typography on the

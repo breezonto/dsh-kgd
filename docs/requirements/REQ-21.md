@@ -23,6 +23,8 @@ the tab bar. The panel should begin below the provider's own top navigation.
   keeping `bottom: 0`, so the panel height is the remaining body height.
 - The document tabs and **+** stay visible and clickable while the editor panel
   is open in either folded or unfolded state.
+- The tab bar extends across Plaza's permanent right-edge rail gutter, filling
+  the area above the editor panel and collapsed rail.
 - The tab-bar height is not hard-coded; it adapts to wrapping, font size, and
   layout changes.
 
@@ -40,6 +42,7 @@ the tab bar. The panel should begin below the provider's own top navigation.
 - [x] The collapsed Editor rail also starts below the tabs bar.
 - [x] The inset updates when the nav height changes.
 - [x] The document tabs and **+** are not occluded.
+- [x] No unfilled strip remains above the right panel or its rail.
 
 ## Status
 
