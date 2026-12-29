@@ -28,7 +28,7 @@ editor prototype.
   - are **not** documents;
   - do **not** create document relationships;
   - do **not** constrain what a document may contain.
-- The right panel shows the bound entity's direct class and its ancestors as
+- The editor panel shows the bound entity's direct class and its ancestors as
   chips.
 - No class document, class hierarchy editor, property/domain/range editor, or
   ontology axiom/shape representation exists yet.

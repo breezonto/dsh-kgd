@@ -1,5 +1,9 @@
 # REQ-8 — Plaza-style document tabs
 
+> **Historical record.** This behavior was superseded by [REQ-20](REQ-20.md)
+> and [REQ-24](REQ-24.md): **×** closes a tab without deleting its file, **+**
+> opens the workspace file explorer, and document tabs show the filename.
+
 ## Summary
 
 Make the top document tabs behave like `dsh-plaza` tabs: persist drag-reorder,
@@ -8,7 +12,7 @@ delete with a close control, and show only the document title.
 ## Motivation
 
 The top document list showed the title, bound entity, and `→`/`←` counts per
-document, which was noisy and duplicated the right-side metadata panel. Document
+document, which was noisy and duplicated the editor panel. Document
 tabs should be compact like Plaza's data-view tabs and support the same
 create/delete/reorder interactions.
 
@@ -20,10 +24,10 @@ create/delete/reorder interactions.
   indicator shows the drop position, and the new `documentOrder` persists
   through Plaza's workspace record.
 - Each tab has a `×` close control that deletes that document (using the same
-  document model deletion as the right panel; if the active document is
+  document model deletion as the editor panel; if the active document is
   deleted, the neighbor becomes active).
 - Creation still uses the **Document for entity** picker and **Open or
-  create** button in the top bar.
+  create** button in the Plaza header.
 - Bound entity, reference/backlink counts, and all other metadata are shown in
   the right-side editor panel.
 
@@ -41,7 +45,7 @@ create/delete/reorder interactions.
 - [x] Document tabs show only the document title.
 - [x] Tabs can be reordered by dragging and the order persists.
 - [x] Each tab has a `×` delete control.
-- [x] Entity and reference/backlink metadata remain in the right panel.
+- [x] Entity and reference/backlink metadata remain in the editor panel.
 - [x] Creating a document through the picker adds a tab.
 
 ## Status

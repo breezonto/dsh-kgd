@@ -1,14 +1,14 @@
-# REQ-26 — Document editor stays centered beside the right panel
+# REQ-26 — Document editor stays centered beside the editor panel
 
 ## Summary
 
 The main document editing region is horizontally centered in the canvas space
-left of Plaza's right-side editor panel, and follows the panel's open/hide
+left of Plaza's editor panel, and follows the panel's open/hide
 transition smoothly instead of being covered by it.
 
 ## Motivation
 
-Plaza's right-side editor is an overlay that slides in from the right. The
+Plaza's right-side editor panel is an overlay that slides in from the right. The
 document page was centered across the full canvas, so opening the panel covered
 part of the page and left the visible editing area off-center. The editing
 region should occupy the remaining visible width and move in step with the
@@ -16,7 +16,7 @@ panel.
 
 ## Behaviour
 
-- While the right panel is open, the document editing scroll region reserves the
+- While the editor panel is open, the document editing scroll region reserves the
   panel's overlay width on its right, so the Tiptap page is centered in the
   space left of the panel.
 - The space reservation transitions with the same 0.16s ease timing as Plaza's
@@ -45,7 +45,7 @@ panel.
 ## Acceptance criteria
 
 - [x] The editing region is centered in the visible space left of the open
-  right panel.
+  editor panel.
 - [x] Opening and hiding the panel moves the region smoothly with the panel
   transition.
 - [x] Resizing the panel keeps the region centered.

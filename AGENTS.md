@@ -1,6 +1,8 @@
 # AGENTS.md
 
 > Shared context for AI agents working on this repository.
+> Use the shared vocabulary in
+> [`../dsh-plaza/docs/TERMINOLOGY.md`](../dsh-plaza/docs/TERMINOLOGY.md).
 
 ## What this is
 
@@ -41,7 +43,7 @@ opens the workspace file explorer described below.
    (plugin$)`. `client.editor.js` receives the classes and stays
    pure/testable. Do not add a runtime bundler or npm React dependency.
 6. **One workspace store is shared by canvas and editor, but file writes are
-   manual.** Plaza renders the canvas and the right-side editor as siblings.
+   manual.** Plaza renders the canvas and the editor panel as siblings.
    They connect to the same module-level store keyed by the Plaza workspace.
    Edits update the store and mark the affected document dirty (a dot on its
    tab); only **Ctrl+S** / **Cmd+S** writes the active document's Markdown file
@@ -105,7 +107,7 @@ opens the workspace file explorer described below.
     global product-icon sprite (`dsw-icon-*`). The Markdown glyph is copied
     from `ui-primitives` `FileTypeIcon`. Keep the shell dialog-compatible; do
     not import Harness Client packages or re-add a tab-row new-file control.
-14. **The right panel starts below the document tab bar.** Plaza's canvas
+14. **The editor panel starts below the document tab row.** Plaza's canvas
     provider contract includes `registerPanelInset`; KGD measures its
     `.dsw-kgd-nav` height with a `ResizeObserver` and reports it so Plaza's
     `dsw-plaza-editor` panel and rail do not cover the tabs bar. The panel's
@@ -133,7 +135,7 @@ opens the workspace file explorer described below.
 18. **Right-panel section order is fixed:** collapsible Metadata, then
     collapsible Relationships & properties. Keep new fields in one of those
     sections.
-19. **The document editor centers beside Plaza's right panel.** Plaza sets
+19. **The document editor centers beside Plaza's editor panel.** Plaza sets
     `--dsw-plaza-editor-overlap` on the canvas wrapper (zero folded, otherwise
     the open panel width minus the 34px canvas gutter). KGD uses it as
     `margin-right` on `.dsw-kgd-editor-scroll` with a 0.16s ease transition
@@ -156,7 +158,10 @@ opens the workspace file explorer described below.
 | `package.json` | Manifest (`dsh.bundle.patch`, `dsh.client.inject`, exports, engines). |
 | `locale/*.json` | Display metadata (`meta.title` / `meta.description`). |
 | `icon.svg` | Panel icon. |
+| `docs/WIKI.md` | FAQ, troubleshooting, glossary. |
 | `docs/` | Architecture, development guide, current requirements (`REQ-0` + `REQ-N`), and retired entries (`ARCHIVE.md`). |
+| `../dsh-plaza/docs/TERMINOLOGY.md` | Shared Plaza/dependent-plugin vocabulary. |
+| `../SKILL.md` | Orchestration and installation guide for the Plaza plugin family. |
 
 ## Extension cheatsheet
 
@@ -192,8 +197,9 @@ opens the workspace file explorer described below.
 - **Add a Tiptap extension:** add a pinned CDN import in `src/client.js`, pass
   the class into `buildExtensions()` in `src/client.editor.js`, and keep the
   Markdown round-trip in mind.
-- **After any client change:** recompose the plugin, hard-refresh, open
-  **Plaza → Ontology Documents**, and watch the console for `dsh-kgd:` errors.
+- **After any client change:** recompose the plugin, hard-refresh, click
+  **Open Plaza**, open **+ → Ontology Documents**, and watch the console for
+  `dsh-kgd:` errors.
 - **After a chunk-only change:** touch `src/client.js` so the entry rev bumps.
 
 ## Testing
@@ -206,5 +212,6 @@ The pure chunks are materialized in Node by
 `test/harness/load-chunk.mjs`. `entry.test.mjs` also imports the Host entry and
 materializes `src/client.js` with a fake React + Plaza to verify provider
 registration. The document tests read `PLAZA_WORKSPACE` when set and otherwise
-the shared `assets/plaza-example-workspace` directory. Browser rendering is not available in this harness; verify that
-in the running Web GUI and report what remains unverified.
+the shared `assets/plaza-example-workspace` directory. Browser rendering is not
+available in this harness; verify that in the running Web GUI and report what
+remains unverified.

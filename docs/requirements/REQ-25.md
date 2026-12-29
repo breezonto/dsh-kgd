@@ -13,7 +13,7 @@ configuration files live together and prevents per-tab staleness.
 
 ## Behaviour
 
-- The right-side panel no longer has a **Working directory** field or Apply
+- The editor panel no longer has a **Working directory** field or Apply
   button. `doc.workingDirectory` is no longer part of the workspace model or
   the persisted tab record.
 - `DocumentCanvas` and `DocumentEditorPanel` read the `workspace` prop passed

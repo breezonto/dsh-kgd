@@ -19,7 +19,7 @@ setting scales the whole KGD view.
 
 ## Acceptance criteria
 
-- [x] KGD tab bar, panel, toolbar, search palette, and editor text scale.
+- [x] KGD document tab row, panel, toolbar, search palette, and editor text scale.
 - [x] Default Plaza font size leaves KGD unchanged.
 
 ## Status

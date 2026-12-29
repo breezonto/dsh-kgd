@@ -16,7 +16,7 @@ user presses **Ctrl+S** (Cmd+S on macOS).
   (including title, metadata, and card id) plus Markdown body are written back
   to the corresponding `<id>.md` file in the Plaza workspace. A **Saved**
   toast confirms the write; failures show an error and leave the tab dirty.
-- Saving works from the editor and from the right-side panel. A focused title
+- Saving works from the editor and from the editor panel. A focused title
   input is committed before its document is saved.
 - There is no debounced autosave, and no save on blur, tab switch, `pagehide`,
   visibility change, or component unmount.

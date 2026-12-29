@@ -2,7 +2,7 @@
 
 ## Summary
 
-The document tab bar represents open files, not every file in the workspace.
+The document tab row represents open files, not every file in the workspace.
 Closing a tab keeps its file; **+** opens the workspace file explorer to open
 or create documents.
 

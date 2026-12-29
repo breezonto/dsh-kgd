@@ -42,8 +42,8 @@
 3. If you changed only a `client.*.js` chunk, also touch `src/client.js` (e.g.
    edit a comment). Package-local chunks are cache-busted by the entry rev, not
    their own mtime.
-4. Hard-refresh the page, open **Plaza → Ontology Documents**, and watch the
-   browser console for `dsh-kgd:` error lines.
+4. Hard-refresh the page, click **Open Plaza**, open **+ → Ontology
+   Documents**, and watch the browser console for `dsh-kgd:` error lines.
 
 ## Testing
 
@@ -69,9 +69,10 @@ No browser render test is included. Verify the live view in the Web GUI.
 
 ## Manual test checklist
 
-1. Open **Plaza → + → Ontology Documents**. The row above the editor shows the
-   open document tabs and a **+** button; there is no new-file input. Tabs show
-   only filenames, and no **Document for entity** label or picker is present.
+1. From the chat browser tab, click **Open Plaza**, then click **+** and choose
+   **Ontology Documents**. The document tab row above the editor shows the open
+   document tabs and a **+** button; there is no new-file input. Tabs show only
+   filenames, and no **Document for entity** label or picker is present.
    Use **+** to open the workspace file explorer and open any of the 14 example
    workspace Markdown files.
 2. Open the right-side editor panel. It has no **Working directory** field; KGD
@@ -79,12 +80,12 @@ No browser render test is included. Verify the live view in the Web GUI.
    to a different directory (for example a temporary folder containing `.md`
    files) and confirm the view reloads the new workspace and its tabs close;
    restore the example workspace again.
-   Confirm the right panel and its collapsed rail start below the document
-   tabs bar and do not cover the tabs or **+**. Confirm the panel order is
+   Confirm the editor panel and its collapsed rail start below the document
+   tab row and do not cover the tabs or **+**. Confirm the panel order is
    **Metadata → Relationships & properties** and both collapse/expand.
 3. Click another document tab. Its bound entity metadata, title, and Markdown
    body change (metadata comes from the file frontmatter and is shown in the
-   right panel; the file also has a `CD...` Card ID in frontmatter).
+   right-side editor panel; the file also has a `CD...` Card ID in frontmatter).
 4. Click **New document** in the explorer header, enter a name, and click
    **Create**. Confirm a new `<name>.md` appears in the workspace and a tab
    is added and selected. Editing marks the tab unsaved; **Ctrl+S** writes the
@@ -113,7 +114,7 @@ No browser render test is included. Verify the live view in the Web GUI.
    persists. Click a tab's `×` to close it and confirm the file remains in the
    workspace and can be reopened with **+**; the active document moves
    to a neighbor.
-10. Delete a document from the right panel (two-step confirmation). Its `.md`
+10. Delete a document from the editor panel (two-step confirmation). Its `.md`
     file is removed; links to it become unresolved where applicable.
 11. Reload the page and re-enter the tab. Saved files, tab order, and active
     file are restored; external edits to files are read on page reload. The

@@ -3,7 +3,7 @@
   "version": "0.23.2",
   "private": true,
   "type": "module",
-  "description": "File-backed Tiptap Markdown document editor for the Plaza workspace, with ontology classes, Ctrl+Enter entity/class search, and document-reference relationships.",
+  "description": "File-backed Tiptap Markdown document editor for the Plaza workspace, with ontology classes, Plaza Card identity, shared search and document-reference relationships.",
   "exports": {
     ".": "./index.js",
     "./client": "./src/client.js",

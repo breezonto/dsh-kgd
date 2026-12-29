@@ -1,4 +1,4 @@
-# REQ-23 — Card identity, shared context/search, and unified right panel
+# REQ-23 — Card identity, shared context/search, and unified editor panel
 
 ## Summary
 
@@ -24,7 +24,7 @@ Plaza's shared context/search, and adopt the unified right-panel layout.
   the selected result.
 - Link click handling recognizes `dsh-card://` and `dsh-entity://` in addition
   to `dsh-doc://` and `dsh-class://`.
-- The right panel is ordered:
+- The editor panel is ordered:
   1. collapsible Metadata;
   2. collapsible Relationships & properties.
 
@@ -34,7 +34,7 @@ Plaza's shared context/search, and adopt the unified right-panel layout.
 - [x] KGD Cards and classes are searchable from other Plaza views.
 - [x] KGD's Ctrl+Enter uses Plaza's shared search palette.
 - [x] Links adapt to document/card/entity/class results.
-- [x] Right panel contains collapsible Metadata and Relationships & properties
+- [x] Editor panel contains collapsible Metadata and Relationships & properties
   in that order.
 
 ## Status

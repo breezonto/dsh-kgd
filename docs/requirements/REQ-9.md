@@ -1,5 +1,9 @@
 # REQ-9 — Theme-harmonious search context menu
 
+> **Historical record.** KGD no longer renders its own search palette. Current
+> **Ctrl+Enter** opens Plaza's shared search palette, owned by Plaza and
+> documented by [REQ-23](REQ-23.md).
+
 ## Summary
 
 Restyle the Ctrl+Enter search context menu to use DSH's semantic theme tokens

@@ -1,8 +1,11 @@
 # REQ-2 — Ctrl+Enter entity/class search context menu
 
-> The toolbar **Search** button was removed later; the palette opens only with
-> Ctrl+Enter/Meta+Enter. Entities are now derived from Plaza workspace files
-> (REQ-16) instead of a hard-coded graph database.
+> **Historical record.** The toolbar **Search** button and the standalone KGD
+> palette were removed. Current **Ctrl+Enter**/**Meta+Enter** opens Plaza's
+> shared search palette, which searches Cards as well as entities and classes
+> and is documented by [REQ-23](REQ-23.md). Entities are derived from Plaza
+> workspace files (REQ-16), not a hard-coded entity list. The original palette
+> behavior below is retained for context.
 
 ## Summary
 

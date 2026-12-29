@@ -1,5 +1,10 @@
 # REQ-7 — Remove the editor-area document header
 
+> **Historical note.** The read-only Markdown source box that this record
+> mentions was later removed from KGD's right-side editor panel; the Markdown
+> body is edited in the main editor. See Plaza's
+> [`REQ-29`](../../../dsh-plaza/docs/requirements/REQ-29.md).
+
 ## Summary
 
 Remove the active document's title/entity/relations header from the top of the
@@ -9,7 +14,7 @@ document title, entity metadata, and reference/backlink details.
 ## Motivation
 
 The header duplicated information available in the top navigation and the
-right-side metadata panel, and it consumed vertical space above the editor.
+editor panel, and it consumed vertical space above the editor.
 
 ## Behaviour
 

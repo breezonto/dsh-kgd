@@ -9,7 +9,7 @@ the Plaza workspace. Each file is one entity document with optional
 frontmatter metadata; every document is also a Plaza **Card** with a `CD` id in
 its frontmatter. The body is edited with
 [Tiptap](https://tiptap.dev) and stored as Markdown. Press **Ctrl+Enter** in a
-document to open Plaza's shared entity/Card search and insert a reference. A
+document to open Plaza's shared search palette and insert a reference. A
 `dsh-doc://` link to another document creates a **relationship** between the two
 documents; backlinks are shown in the right-side editor panel.
 
@@ -17,24 +17,35 @@ The class/ontology-constraint representation is deliberately still open. The
 current behavior and the unanswered questions are recorded in
 [`docs/requirements/REQ-5.md`](docs/requirements/REQ-5.md).
 
+## Documentation
+
+- [`AGENTS.md`](AGENTS.md) — shared context and hard-won DSH constraints.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — module boundaries and data flow.
+- [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — debug loop, tests, manual checklist.
+- [`docs/WIKI.md`](docs/WIKI.md) — FAQ, troubleshooting, glossary.
+- [`docs/requirements/REQ-0.md`](docs/requirements/REQ-0.md) — current requirements; feature records are `REQ-N.md`, retired entries are in [`ARCHIVE.md`](docs/requirements/ARCHIVE.md).
+- [Plaza terminology](../dsh-plaza/docs/TERMINOLOGY.md) — shared vocabulary for Plaza and its dependent plugins.
+- [`../SKILL.md`](../SKILL.md) — orchestration and installation guide for the Plaza plugin family.
+
 ## What it adds
 
-- An **Ontology Documents** tab in Plaza with:
-  - a **top row above the editor** with open-document tabs (filename only,
-    like Plaza's tabs: drag to reorder, `×` to close). A **+** button at the
-    right end of the tab row opens a chat-session-style **workspace file
-    explorer** for the Plaza workspace, where an existing `.md` file can be
-    opened or a new document created;
+- An **Ontology Documents** data view, opened from **+** in the Plaza header,
+  with:
+  - a **document tab row** above the editor with open-document tabs (filename
+    only, like Plaza tabs: drag to reorder, `×` to close). A **+** button at
+    the right end of the row opens the **workspace file explorer** for the
+    Plaza workspace, where an existing `.md` file can be opened or a new
+    document created;
   - a **selection toolbar** that pops up near selected text in the editor
     (heading selector, B/I/U/S, lists, quote, code, undo/redo);
   - a **Tiptap Markdown editor** in the main area;
   - the editing page stays horizontally centered in the space left of Plaza's
-    right-side panel and moves smoothly with the panel's open/hide transition;
+    editor panel and moves smoothly with the panel's open/hide transition;
   - **Plaza's shared search palette**, opened with **Ctrl+Enter** (or
     Meta+Enter on macOS). It searches entities and Cards registered by all
     Plaza views (KGD Cards, KGV entities/classes, Workbench Cards) with
     **All / Entities / Cards / Classes** filters;
-  - a right-side editor panel starting below the document tabs bar, ordered
+  - a right-side editor panel starting below the document tab row, ordered
     **Metadata (collapsible) → Relationships & properties (collapsible)**;
 - **Tiptap v3** loaded from pinned esm.sh ESM URLs, including
   `@tiptap/markdown`, so the editor body is parsed from and serialized back to
@@ -47,8 +58,8 @@ current behavior and the unanswered questions are recorded in
   and description).
 - **Plaza-level workspace:** KGD no longer has a working-directory setting. It
   inherits the workspace from Plaza settings and uses its root as the documents
-  workspace. The sample workspace contains the former mock entities
-  (Knowledge graph, Ontology, Ada Lovelace, …) as 14 Markdown files.
+  workspace. The shared example Plaza workspace contains the former mock
+  entities (Knowledge graph, Ontology, Ada Lovelace, …) as 14 Markdown files.
 - **Relationships from document references.** Each document has one entity;
   a `dsh-doc://` link to another document is a directed relationship
   (`from -> to`). Multiple mentions collapse to one relationship. Self
@@ -67,7 +78,7 @@ current behavior and the unanswered questions are recorded in
   writes the active document to its `.md` file. There is no background
   autosave. Open tabs, tab order, and active file are kept in Plaza's per-tab
   record; closing a tab leaves its file in the workspace, and deletion is in
-  the right panel.
+  the editor panel.
 - A Host-side Plaza provider with a `transform(data) -> corpora` summary for
   agent integrations, plus the `/api/kgd` file API.
 
@@ -75,16 +86,17 @@ current behavior and the unanswered questions are recorded in
 
 1. Install **dsh-plaza** and enable it.
 2. Install this bundle (`@local/dsh-kgd`) from this directory.
-3. Open Plaza and choose **+ → Ontology Documents**.
+3. In the chat browser tab, click **Open Plaza**, then click **+** in the Plaza
+   header and choose **Ontology Documents**.
 4. A new tab uses the workspace configured in **Plaza settings**, which in the
-   sample workspace contains the 14 former mock entities as Markdown files.
-   Click **+** at the right end of the tab row to open the workspace file
+   shared example workspace contains the 14 sample Markdown files. Click **+**
+   at the right end of the document tab row to open the workspace file
    explorer. It shows the workspace path, a filter field, and the `.md` files
    as a tree-style list;
    click a file to open it as a tab. Click **New document** in the explorer
    header, enter a name, and press **Create** (or Enter) to create and open a
    new file. Drag a tab left/right to reorder it; click its `×` to close the
-   tab while keeping its file. Delete a file from the right-side panel. Select
+   tab while keeping its file. Delete a file from the editor panel. Select
    text in the editor to pop up the formatting toolbar.
 5. Edit the document and press **Ctrl+S** (Cmd+S on macOS) to write it to its
    Markdown file. Unsaved tabs show a dot.
@@ -95,8 +107,8 @@ current behavior and the unanswered questions are recorded in
 7. Open the right-side editor panel to see the collapsible **Metadata** section
    and the collapsible **Relationships & properties** section (references,
    backlinks, Card relationships, workspace/graph stats). Collapse the panel
-   with Plaza's header editor toggle or reopen it from the collapsed
-   right-edge **Editor** rail, or use Plaza's header panel toggle.
+   with Plaza's header editor toggle, or reopen it from the collapsed
+   right-edge **Editor** rail.
 8. Click a `dsh-doc://` link inside a document to open its file. A link to a
    missing file is reported as missing.
 
@@ -184,7 +196,7 @@ uses `getEntity`, `entityClasses`, `stats`, and `search`.
 
 ## Requirements and constraints
 
-- DeepSeek Harness `0.3.0-rc.2` (declared as `^0.3.0-rc.2`).
+- DeepSeek Harness `^0.3.0-rc.2`.
 - The `dsh-plaza` plugin installed and enabled.
 - The Web GUI.
 - Host filesystem access to the workspace configured in Plaza settings.
@@ -214,30 +226,8 @@ covered by the Node harness; see
 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
 
 The document tests read Markdown files from `PLAZA_WORKSPACE` when set, and
-otherwise from `../../assets/plaza-example-workspace`.
-
-## Documentation
-
-- [`AGENTS.md`](AGENTS.md) — shared context and hard-won DSH constraints.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — module boundaries and data flow.
-- [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — debug loop, tests, manual checklist.
-- [`docs/requirements/REQ-0.md`](docs/requirements/REQ-0.md) — current requirements.
-- [`docs/requirements/ARCHIVE.md`](docs/requirements/ARCHIVE.md) — retired/superseded requirement records.
-- [`docs/requirements/REQ-1.md`](docs/requirements/REQ-1.md) — Tiptap editor and document model.
-- [`docs/requirements/REQ-2.md`](docs/requirements/REQ-2.md) — Ctrl+Enter search context menu.
-- [`docs/requirements/REQ-3.md`](docs/requirements/REQ-3.md) — graph database/classes.
-- [`docs/requirements/REQ-4.md`](docs/requirements/REQ-4.md) — document-reference relationships.
-- [`docs/requirements/REQ-5.md`](docs/requirements/REQ-5.md) — open class/ontology-constraint requirements.
-- [`docs/requirements/REQ-16.md`](docs/requirements/REQ-16.md) — file-backed documents and the Host file API.
-- [`docs/requirements/REQ-18.md`](docs/requirements/REQ-18.md) — selection-popup formatting toolbar.
-- [`docs/requirements/REQ-20.md`](docs/requirements/REQ-20.md) — open-tabs model and tab close; workspace explorer for opening and creating documents.
-- [`docs/requirements/REQ-21.md`](docs/requirements/REQ-21.md) — right panel starts below the document tabs bar.
-- [`docs/requirements/REQ-22.md`](docs/requirements/REQ-22.md) — follow Plaza's font-size setting.
-- [`docs/requirements/REQ-23.md`](docs/requirements/REQ-23.md) — Card identity, shared context/search, and right-panel layout.
-- [`docs/requirements/REQ-24.md`](docs/requirements/REQ-24.md) — chat-session-style workspace file explorer from the tab-row + button.
-- [`docs/requirements/REQ-25.md`](docs/requirements/REQ-25.md) — inherit the Plaza workspace; remove KGD's own working directory.
-- [`docs/requirements/REQ-26.md`](docs/requirements/REQ-26.md) — document editing region centers beside and follows the Plaza right panel.
-- [`docs/requirements/REQ-27.md`](docs/requirements/REQ-27.md) — manual Ctrl+S saving instead of autosave.
+otherwise from the shared example Plaza workspace
+(`../../../assets/plaza-example-workspace` relative to `test/`).
 
 ## Known limitations
 
@@ -247,7 +237,7 @@ otherwise from `../../assets/plaza-example-workspace`.
   subdirectories). External file edits are picked up after reloading the Plaza
   page.
 - There is no unsaved-changes prompt when closing a tab or reloading; unsaved
-  edits stay only in the browser session and are discarded on reload.
+  edits live only in the browser's in-memory store and are discarded on reload.
 - Frontmatter values are expected to be JSON literals for unambiguous parsing.
 - There is no class document, class hierarchy editor, or validation of
   ontology-level constraints yet; that is the subject of REQ-5.

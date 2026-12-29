@@ -17,10 +17,10 @@
 | Navigation | Document tabs sit in a row above the editor; the view has no left sidebar. The right-side editor panel starts below the tab row. |
 | Search | Ctrl+Enter opens Plaza's shared entity/Card search; results insert labels/references or open documents. |
 | Relationships | `dsh-doc://` links create directed document relationships; `dsh-class://` links are labels; `dsh-card://` and `dsh-entity://` links are Card relationships. |
-| Right panel | Collapsible Metadata → collapsible Relationships & properties. |
+| Editor panel | Collapsible Metadata → collapsible Relationships & properties. |
 | Workspace | KGD has no working-directory setting; it inherits Plaza's workspace and uses its root for flat `.md` files. |
 | Cards/shared context | Documents and ontology classes register in `plaza.shared`; missing Card ids are assigned through `plaza.cards.createId()`. |
-| Layout | The document editing page stays centered in the space left of Plaza's right panel and follows the panel transition. |
+| Layout | The document editing page stays centered in the space left of Plaza's editor panel and follows the panel transition. |
 | Host | `kgd` Plaza provider + `kgdTransform`, plus authenticated `/api/kgd` file CRUD for the workspace. |
 
 ## Non-functional requirements

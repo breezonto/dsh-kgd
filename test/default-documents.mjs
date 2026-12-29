@@ -11,7 +11,7 @@ export function loadDefaultDocuments() {
   const documents = loadModule('client.documents.js')
   const graph = loadModule('client.graph.js')
   const directory = process.env.PLAZA_WORKSPACE
-    ?? join(pluginRoot(), '..', '..', 'assets', 'plaza-example-workspace')
+    ?? join(pluginRoot(), '..', '..', '..', 'assets', 'plaza-example-workspace')
   const names = readdirSync(directory).filter((name) => name.endsWith('.md')).sort()
   const docs = []
   for (const name of names) {

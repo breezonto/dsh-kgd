@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Ontology Documents",
-    "description": "Edit a working directory of Markdown files as ontology documents with Tiptap. Each file is one entity document (with optional YAML frontmatter metadata); Ctrl+Enter searches entities and classes and inserts their labels, and links between documents create relationships. Adds an Ontology Documents data view to Plaza."
+    "description": "Edit Markdown files in the Plaza workspace as ontology documents with Tiptap. Each file is one entity document with optional frontmatter metadata and a Plaza Card id; Ctrl+Enter opens Plaza's shared search and inserts entity, class, or Card references, and dsh-doc links between documents create relationships. Adds an Ontology Documents data view to Plaza."
   }
 }

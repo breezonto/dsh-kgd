@@ -11,7 +11,7 @@ unit-testable package-local chunks.
 browser                                                        Host process
 ┌──────────────────────────────────────────────────────────┐   ┌──────────────────────────────┐
 │ src/client.js  (entry)                                   │   │ index.js                     │
-│   Plaza canvas + right-side editor                       │   │   plaza.registerProvider({   │
+│   Plaza canvas + editor panel                       │   │   plaza.registerProvider({   │
 │   per-workspace store + file sync                │   │     id: 'kgd',               │
 │   Tiptap CDN loader (the only dynamic import())         │   │     label, description,      │
 │   Ctrl+Enter -> Plaza shared search, toolbar            │   │     transform: kgdTransform  │
@@ -150,7 +150,7 @@ Pure configuration helper:
 - **Chunk loader**: memoized `require.async` for `graph`, `documents`, and
   `editor`.
 - **Workspace store**: module-level `Map` keyed by the Plaza workspace; both
-  the canvas and the right-side editor subscribe to the same store. Updates
+  the canvas and the editor panel subscribe to the same store. Updates
   are emitted immediately and mark changed documents dirty; there is no
   debounce or unmount/pagehide flush. The canvas owns the **Ctrl+S** save
   shortcut, which writes the active document with `writeWorkspaceDocument`,
@@ -176,11 +176,11 @@ Pure configuration helper:
   removes it from `documentOrder` but leaves the file. The
   formatting toolbar is a
   floating selection popup owned by the editor; the active document's
-  title/metadata header is only in the right-side panel.
+  title/metadata header is only in the right-side editor panel.
   It measures the `.dsw-kgd-nav` height and reports it through Plaza's
-  `registerPanelInset` callback so the right-side panel/rail start below the
-  tab bar. The nav extends across Plaza's permanent rail gutter so the strip
-  above the panel stays filled by the tab bar. The editing scroll region
+  `registerPanelInset` callback so the editor panel/rail starts below the
+  document tab row. The nav extends across Plaza's permanent rail gutter so
+  the strip above the panel stays filled by the tab row. The editing scroll region
   reserves Plaza's
   `--dsw-plaza-editor-overlap` as a right margin and transitions it with the
   panel, keeping the centered document page in the remaining visible space.

@@ -1,16 +1,16 @@
-# REQ-21 — Right panel starts below the document tabs bar
+# REQ-21 — Editor panel starts below the document tab row
 
 ## Summary
 
-Measure the KGD document tabs bar and tell Plaza to start the right-side editor
-panel (and its collapsed rail) below that bar. The panel must not cover the
+Measure the KGD document tab row and tell Plaza to start the editor panel
+(and its collapsed rail) below that row. The panel must not cover the
 document tabs or the **+** button.
 
 ## Motivation
 
 Plaza's editor panel is an overlay anchored to the top of the Plaza body. KGD's
-tab bar is at the top of the canvas, so the open panel covered the right end of
-the tab bar. The panel should begin below the provider's own top navigation.
+document tab row is at the top of the canvas, so the open panel covered the right end of
+the document tab row. The panel should begin below the provider's own top navigation.
 
 ## Behaviour
 
@@ -23,9 +23,9 @@ the tab bar. The panel should begin below the provider's own top navigation.
   keeping `bottom: 0`, so the panel height is the remaining body height.
 - The document tabs and **+** stay visible and clickable while the editor panel
   is open in either folded or unfolded state.
-- The tab bar extends across Plaza's permanent right-edge rail gutter, filling
+- The document tab row extends across Plaza's permanent right-edge rail gutter, filling
   the area above the editor panel and collapsed rail.
-- The tab-bar height is not hard-coded; it adapts to wrapping, font size, and
+- The document tab row height is not hard-coded; it adapts to wrapping, font size, and
   layout changes.
 
 ## Design notes / constraints
@@ -38,11 +38,11 @@ the tab bar. The panel should begin below the provider's own top navigation.
 
 ## Acceptance criteria
 
-- [x] The right panel starts below the document tabs bar.
-- [x] The collapsed Editor rail also starts below the tabs bar.
+- [x] The editor panel starts below the document tab row.
+- [x] The collapsed Editor rail also starts below the document tab row.
 - [x] The inset updates when the nav height changes.
 - [x] The document tabs and **+** are not occluded.
-- [x] No unfilled strip remains above the right panel or its rail.
+- [x] No unfilled strip remains above the editor panel or its rail.
 
 ## Status
 

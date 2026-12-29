@@ -8,8 +8,8 @@ and remove it from the right-side editor panel.
 ## Motivation
 
 Formatting acts on the current text selection, so the controls belong next to
-the selection instead of occupying permanent space in the right panel. This
-keeps the right panel focused on the document's metadata and relationships.
+the selection instead of occupying permanent space in the editor panel. This
+keeps the editor panel focused on the document's metadata and relationships.
 
 ## Behaviour
 
@@ -42,7 +42,7 @@ keeps the right panel focused on the document's metadata and relationships.
 - [x] Selecting text in the editor shows the toolbar near the selection.
 - [x] The toolbar hides on empty selection/blur or while the search palette is
   open.
-- [x] The toolbar no longer appears in the right-side panel.
+- [x] The toolbar no longer appears in the editor panel.
 - [x] Formatting actions still operate on the selection.
 
 ## Status

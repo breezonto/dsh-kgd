@@ -1,5 +1,11 @@
 # REQ-4 — Relationships from document references
 
+> **Current scope note.** Only `dsh-doc://` links to existing documents create
+> document relationships. `dsh-class://` links are labels, not relationships;
+> `dsh-card://` and `dsh-entity://` links are recorded as Card relationships
+> ([REQ-23](REQ-23.md)). A link to a target with no document is reported as
+> missing; KGD does not create a document from a link.
+
 ## Summary
 
 A document reference to another document creates a directed relationship;
@@ -26,7 +32,7 @@ entities. Writers should not need a separate relationship editor.
   - **Backlinks** — documents that link to this document.
 - Links to ids with no document are reported as `unresolved`, not as edges.
 - Class links are excluded from edges, unresolved targets, and backlinks.
-- The right panel lists the related documents, their reference/backlink
+- The editor panel lists the related documents, their reference/backlink
   counts, and opens them on click.
 - Clicking a `dsh-doc://` link in the editor opens that document. If the target
   entity exists in the graph database but has no document yet, a document is
