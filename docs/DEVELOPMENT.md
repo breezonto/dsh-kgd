@@ -81,8 +81,7 @@ No browser render test is included. Verify the live view in the Web GUI.
    restore the example workspace again.
    Confirm the right panel and its collapsed rail start below the document
    tabs bar and do not cover the tabs or **+**. Confirm the panel order is
-   **Card data → Metadata → Relationships & properties** and the last two
-   collapse/expand.
+   **Metadata → Relationships & properties** and both collapse/expand.
 3. Click another document tab. Its bound entity metadata, title, and Markdown
    body change (metadata comes from the file frontmatter and is shown in the
    right panel; the file also has a `CD...` Card ID in frontmatter).

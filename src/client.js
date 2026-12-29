@@ -534,7 +534,6 @@ window.__ModuleLoader__.load({
       backlinks: 'Backlinks',
       relationships: 'Relationships',
       relationshipsAndProperties: 'Relationships & properties',
-      cardData: 'Card data',
       cardRelationships: 'Card relationships',
       noCardRelationships: 'No card or entity relationships yet.',
       file: 'File',
@@ -550,10 +549,6 @@ window.__ModuleLoader__.load({
       documentId: 'Document ID',
       cardId: 'Card ID',
       updated: 'Updated',
-      markdownSource: 'Markdown source',
-      copy: 'Copy',
-      copied: 'Copied',
-      copyFailed: 'Copy failed',
       workspace: 'Workspace',
       workspaceStats: (docs, edges) => `${docs} document${docs === 1 ? '' : 's'} · ${edges} relationship${edges === 1 ? '' : 's'}`,
       graphStats: (entities, classes) => `${entities} entities · ${classes} classes`,
@@ -866,13 +861,6 @@ window.__ModuleLoader__.load({
       .dsw-kgd-details { margin-top: 8px; }
       .dsw-kgd-details summary { cursor: pointer; font-size: calc(11px * var(--dsw-plaza-font-scale, 1));
         color: var(--dsw-alias-label-secondary); }
-      .dsw-kgd-source { width: 100%; box-sizing: border-box; min-height: 110px; max-height: 220px;
-        margin-top: 6px; padding: 8px; resize: vertical; border: 1px solid var(--dsw-alias-border-l1);
-        border-radius: 6px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary);
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        font-size: calc(11px * var(--dsw-plaza-font-scale, 1)); line-height: calc(16px * var(--dsw-plaza-font-scale, 1)); }
-      .dsw-kgd-button-row { display: flex; gap: 6px; align-items: center; }
-      .dsw-kgd-button-row .dsw-kgd-button { width: auto; }
       .dsw-kgd-danger { appearance: none; -webkit-appearance: none; border: 1px solid var(--dsw-alias-state-error-primary);
         border-radius: 6px; background: transparent; color: var(--dsw-alias-state-error-primary);
         font-size: calc(12px * var(--dsw-plaza-font-scale, 1)); line-height: calc(22px * var(--dsw-plaza-font-scale, 1)); padding: 3px 9px; cursor: pointer; }
@@ -1915,7 +1903,6 @@ window.__ModuleLoader__.load({
         persist: false,
       })
       const [confirmDelete, setConfirmDelete] = useState(false)
-      const [copyState, setCopyState] = useState('idle')
 
       const relationships = useMemo(() => {
         if (domain === null || workspace === null) {
@@ -1927,14 +1914,7 @@ window.__ModuleLoader__.load({
       const activeId = workspace?.activeDocumentId ?? null
       useEffect(() => {
         setConfirmDelete(false)
-        setCopyState('idle')
       }, [activeId])
-
-      useEffect(() => {
-        if (copyState === 'idle') return undefined
-        const timer = setTimeout(() => setCopyState('idle'), 1600)
-        return () => clearTimeout(timer)
-      }, [copyState])
 
       if (error !== null) {
         return h('div', { className: 'dsw-kgd-panel' },
@@ -1992,16 +1972,6 @@ window.__ModuleLoader__.load({
           })
         }
       }
-      const copyMarkdown = () => {
-        if (typeof navigator === 'undefined' || navigator.clipboard === undefined) {
-          setCopyState('failed')
-          return
-        }
-        navigator.clipboard.writeText(doc.markdown)
-          .then(() => setCopyState('copied'))
-          .catch(() => setCopyState('failed'))
-      }
-
       const relationButton = (id, direction) => {
         const target = workspace.documents[id]
         if (target !== undefined) {
@@ -2027,18 +1997,6 @@ window.__ModuleLoader__.load({
       }
 
       return h('div', { className: 'dsw-kgd-panel' },
-        h('div', { className: 'dsw-kgd-panel-section' },
-          h('div', { className: 'dsw-kgd-panel-heading' }, en.cardData),
-          h('div', { className: 'dsw-kgd-label' }, en.markdownSource),
-          h('div', { className: 'dsw-kgd-button-row' },
-            h('button', { type: 'button', className: 'dsw-kgd-button', onClick: copyMarkdown },
-              copyState === 'copied' ? en.copied : (copyState === 'failed' ? en.copyFailed : en.copy))),
-          h('textarea', {
-            className: 'dsw-kgd-source',
-            readOnly: true,
-            value: doc.markdown,
-            'aria-label': en.markdownSource,
-          })),
         h(KgdCollapsibleSection, { title: en.metadata },
           h('label', { className: 'dsw-kgd-label' }, en.title),
           h(DocumentTitleField, { key: doc.id, value: doc.title, onCommit: commitTitle }),

@@ -32,7 +32,7 @@ content in the Markdown body.
   the Tiptap body. (The active document's title, entity, and IRI are shown in
   the right panel.)
 - The right panel shows the title field, entity label, IRI, classes, document
-  id, updated timestamp, Markdown source, and workspace/graph stats.
+  id, updated timestamp, and workspace/graph stats.
 - Tiptap parses the Markdown body on document open and serializes it with
   `editor.getMarkdown()` on every update. Updates go into the shared
   in-memory workspace; the file is written only on an explicit **Ctrl+S**

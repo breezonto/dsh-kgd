@@ -25,9 +25,8 @@ Plaza's shared context/search, and adopt the unified right-panel layout.
 - Link click handling recognizes `dsh-card://` and `dsh-entity://` in addition
   to `dsh-doc://` and `dsh-class://`.
 - The right panel is ordered:
-  1. Card data (Markdown source);
-  2. collapsible Metadata;
-  3. collapsible Relationships & properties.
+  1. collapsible Metadata;
+  2. collapsible Relationships & properties.
 
 ## Acceptance criteria
 
@@ -35,7 +34,8 @@ Plaza's shared context/search, and adopt the unified right-panel layout.
 - [x] KGD Cards and classes are searchable from other Plaza views.
 - [x] KGD's Ctrl+Enter uses Plaza's shared search palette.
 - [x] Links adapt to document/card/entity/class results.
-- [x] Right-panel layout matches Workbench's section order.
+- [x] Right panel contains collapsible Metadata and Relationships & properties
+  in that order.
 
 ## Status
 

@@ -35,8 +35,7 @@ current behavior and the unanswered questions are recorded in
     Plaza views (KGD Cards, KGV entities/classes, Workbench Cards) with
     **All / Entities / Cards / Classes** filters;
   - a right-side editor panel starting below the document tabs bar, ordered
-    **Card data (Markdown source) → Metadata (collapsible) → Relationships &
-    properties (collapsible)**;
+    **Metadata (collapsible) → Relationships & properties (collapsible)**;
 - **Tiptap v3** loaded from pinned esm.sh ESM URLs, including
   `@tiptap/markdown`, so the editor body is parsed from and serialized back to
   Markdown.
@@ -93,9 +92,8 @@ current behavior and the unanswered questions are recorded in
    **↑/↓**, **Enter**, and **Esc**; filter with **All / Entities / Cards /
    Classes**. Results include KGD document Cards, KGV entities/classes, and
    Workbench Cards.
-7. Open the right-side editor panel to see the Card data (Markdown source), the
-   collapsible **Metadata** section, and
-   the collapsible **Relationships & properties** section (references,
+7. Open the right-side editor panel to see the collapsible **Metadata** section
+   and the collapsible **Relationships & properties** section (references,
    backlinks, Card relationships, workspace/graph stats). Collapse the panel
    with Plaza's header editor toggle or reopen it from the collapsed
    right-edge **Editor** rail, or use Plaza's header panel toggle.

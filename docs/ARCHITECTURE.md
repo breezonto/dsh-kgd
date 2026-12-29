@@ -194,7 +194,7 @@ Pure configuration helper:
   prevented.
 - **DocumentEditorPanel**: title editing, file name, bound entity metadata
   (label, IRI, classes, document id, updated
-  time), References/Backlinks lists, Markdown source/copy, workspace + graph
+  time), References/Backlinks lists, workspace + graph
   stats, unresolved/self-reference counts, and explicit **Delete document**
   confirmation (the only UI path that deletes a file).
 - **KgdRenderBoundary**: local error boundary around both views, logging
