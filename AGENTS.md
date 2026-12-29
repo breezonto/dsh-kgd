@@ -72,7 +72,8 @@ opens the workspace file explorer described below.
    directory, the route resolves KGD's workspace from
    `ctx.plaza.getWorkspace()`; KGD does not ship or own a workspace directory.
 10. **Class/ontology-level constraints are unresolved.** Do not invent an
-    enforcement model; record proposals in `docs/requirements/REQ-5.md`.
+    enforcement model; record proposals in `docs/requirements/REQ-0.md`
+    under **Class and ontology constraints**.
 11. **The formatting toolbar is a selection popup in the editor.**
     `DocumentEditor` owns the Tiptap instance and renders the toolbar as a
     fixed-position floating bar near a non-empty text selection while the
@@ -159,7 +160,7 @@ opens the workspace file explorer described below.
 | `locale/*.json` | Display metadata (`meta.title` / `meta.description`). |
 | `icon.svg` | Panel icon. |
 | `docs/WIKI.md` | FAQ, troubleshooting, glossary. |
-| `docs/` | Architecture, development guide, current requirements (`REQ-0` + `REQ-N`), and retired entries (`ARCHIVE.md`). |
+| `docs/` | Architecture, development guide, and the sole requirements record (`requirements/REQ-0.md`). |
 | `../dsh-plaza/docs/TERMINOLOGY.md` | Shared Plaza/dependent-plugin vocabulary. |
 | `../SKILL.md` | Orchestration and installation guide for the Plaza plugin family. |
 

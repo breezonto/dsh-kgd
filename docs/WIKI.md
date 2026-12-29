@@ -65,7 +65,7 @@ It is exposed through Plaza's `transform(data) → corpora` contract.
 - There is no unsaved-changes prompt on tab close or reload.
 - Frontmatter values must be JSON literals.
 - Class documents, hierarchy editing, and ontology-level validation are still
-  open (see [`requirements/REQ-5.md`](requirements/REQ-5.md)).
+  open (see [`requirements/REQ-0.md`](requirements/REQ-0.md)).
 - The Tiptap StarterKit Markdown subset excludes tables, images, task lists,
   and raw HTML; unsupported constructs may be normalized on edit.
 - Tiptap loads from esm.sh at runtime, so the first editor open needs network

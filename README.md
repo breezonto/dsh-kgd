@@ -15,7 +15,7 @@ documents; backlinks are shown in the right-side editor panel.
 
 The class/ontology-constraint representation is deliberately still open. The
 current behavior and the unanswered questions are recorded in
-[`docs/requirements/REQ-5.md`](docs/requirements/REQ-5.md).
+[`docs/requirements/REQ-0.md`](docs/requirements/REQ-0.md).
 
 ## Documentation
 
@@ -23,7 +23,7 @@ current behavior and the unanswered questions are recorded in
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — module boundaries and data flow.
 - [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — debug loop, tests, manual checklist.
 - [`docs/WIKI.md`](docs/WIKI.md) — FAQ, troubleshooting, glossary.
-- [`docs/requirements/REQ-0.md`](docs/requirements/REQ-0.md) — current requirements; feature records are `REQ-N.md`, retired entries are in [`ARCHIVE.md`](docs/requirements/ARCHIVE.md).
+- [`docs/requirements/REQ-0.md`](docs/requirements/REQ-0.md) — the current requirements, constraints, roadmap, and open class/ontology questions.
 - [Plaza terminology](../dsh-plaza/docs/TERMINOLOGY.md) — shared vocabulary for Plaza and its dependent plugins.
 - [`../SKILL.md`](../SKILL.md) — orchestration and installation guide for the Plaza plugin family.
 
@@ -240,7 +240,8 @@ otherwise from the shared example Plaza workspace
   edits live only in the browser's in-memory store and are discarded on reload.
 - Frontmatter values are expected to be JSON literals for unambiguous parsing.
 - There is no class document, class hierarchy editor, or validation of
-  ontology-level constraints yet; that is the subject of REQ-5.
+  ontology-level constraints yet; see the open section in
+  [`docs/requirements/REQ-0.md`](docs/requirements/REQ-0.md).
 - The Markdown editor supports the StarterKit subset: headings H1–H3,
   paragraphs, bold/italic/underline/strike, bulleted/ordered lists,
   blockquotes, inline and fenced code, horizontal rules, and links. Tables,

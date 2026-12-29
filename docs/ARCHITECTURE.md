@@ -254,4 +254,5 @@ Pure configuration helper:
   `/api/kgd`; the route defaults to required authentication.
 - **One document per entity file** — the `.md` filename stem is the
   document/entity id; files are flat inside the Plaza workspace.
-- **Class/ontology constraints** — intentionally not enforced; see REQ-5.
+- **Class/ontology constraints** — intentionally not enforced; see the open
+  section in [`requirements/REQ-0.md`](requirements/REQ-0.md).

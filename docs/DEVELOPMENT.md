@@ -164,8 +164,9 @@ No browser render test is included. Verify the live view in the Web GUI.
   entry requires the shared `react` module.
 - Keep the Host provider row; Plaza drops tabs whose provider id the Host does
   not know. Keep the `/api/kgd` file route alongside it.
-- Do not implement a class/constraint model without updating REQ-5; the
-  representation is deliberately open.
+- Do not implement a class/constraint model without updating the open
+  class/ontology section in `requirements/REQ-0.md`; the representation is
+  deliberately open.
 
 ## Useful verification facts
 
