@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- DeepSeek Harness `0.3.0-rc.2` (manifest range `^0.3.0-rc.2`).
+- DeepSeek Harness `0.4.1-alpha.1` (manifest range `^0.4.1-alpha.1`).
 - `dsh-plaza` installed and enabled.
 - A running DSH profile with the Web GUI.
 - Browser internet access for Tiptap 3.35.3 (`@tiptap/core`,

@@ -196,7 +196,7 @@ uses `getEntity`, `entityClasses`, `stats`, and `search`.
 
 ## Requirements and constraints
 
-- DeepSeek Harness `^0.3.0-rc.2`.
+- DeepSeek Harness `^0.4.1-alpha.1`.
 - The `dsh-plaza` plugin installed and enabled.
 - The Web GUI.
 - Host filesystem access to the workspace configured in Plaza settings.
